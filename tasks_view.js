@@ -31,3 +31,14 @@ export function messageFor(status) {
   if (status === 503) return "今は一覧を読めません。";
   return "今は一覧を利用できません。";
 }
+
+export const SE_ENDPOINT = "https://sawa-owner-se-qr4p4ojpcq-dt.a.run.app";
+
+export function parseEntries(payload) {
+  if (!hasFields(payload, ["entries"]) || !Array.isArray(payload.entries) || payload.entries.length > 1) return null;
+  for (const item of payload.entries) {
+    if (!hasFields(item, ["番号", "種別", "状態"]) ||
+        item.番号 !== 1 || item.種別 !== "試行" || item.状態 !== "未着手") return null;
+  }
+  return payload.entries;
+}
