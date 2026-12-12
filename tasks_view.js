@@ -12,17 +12,18 @@ export function parseTasks(payload) {
   if (!hasFields(payload, ["tasks"]) || !Array.isArray(payload.tasks) || payload.tasks.length > 200) return null;
   const tasks = [];
   for (const item of payload.tasks) {
-    if (!hasFields(item, ["id", "owner", "state"])) return null;
-    const {id, owner, state} = item;
+    if (!hasFields(item, ["id", "owner", "state", "title"])) return null;
+    const {id, owner, state, title} = item;
     if (typeof id !== "string" || id.length < 1 || id.length > 64 || /[^A-Za-z0-9_-]/.test(id) ||
-        !owners.has(owner) || !states.has(state)) return null;
-    tasks.push({id, owner, state});
+        !owners.has(owner) || !states.has(state) ||
+        typeof title !== "string" || title.length > 40 || /[\x00-\x1f\x7f]/.test(title)) return null;
+    tasks.push({id, owner, state, title});
   }
   return tasks;
 }
 
 export function rowsFor(tasks) {
-  return tasks.map(({id, owner, state}) => [id, owners.get(owner), states.get(state)]);
+  return tasks.map(({id, owner, state, title}) => [id, title || "（題名なし）", owners.get(owner), states.get(state)]);
 }
 
 export function messageFor(status) {

@@ -13,7 +13,7 @@ main {max-width:34rem;margin:auto;padding:1rem}
 button,input {font:inherit;min-height:44px;box-sizing:border-box}
 button {padding:.35rem .8rem}
 input {display:block;margin:.5rem 0;width:10rem}
-table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left} th,td{padding:.4rem;border-bottom:1px solid currentColor;vertical-align:top;overflow-wrap:anywhere} th:nth-child(2),th:last-child{width:4.4rem} #list{margin:1.1rem 0} </style>
+table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left} th,td{padding:.4rem;border-bottom:1px solid currentColor;vertical-align:top;overflow-wrap:anywhere} th:first-child{width:3.6rem} th:nth-child(3),th:last-child{width:4.4rem} #list{margin:1.1rem 0} </style>
 </head>
 <body><main>
 <p><a href="../">a2 に戻る</a></p>
@@ -26,7 +26,7 @@ table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left} th
 <button type="submit">確認</button>
 <button id="cancel" type="button">取り消す</button>
 </form>
-<section id="list" hidden aria-labelledby="list-title"><h2 id="list-title">やりとり一覧</h2><table><thead><tr><th scope="col">番号</th><th scope="col">担当</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table><button id="close-list" type="button">閉じる</button></section>
+<section id="list" hidden aria-labelledby="list-title"><h2 id="list-title">やりとり一覧</h2><table><thead><tr><th scope="col">番号</th><th scope="col">題名</th><th scope="col">担当</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table><button id="close-list" type="button">閉じる</button></section>
 <p id="status" role="status">ログイン機能を読み込んでいます。ボタンが有効にならない場合はSafariで開き直してください。</p>
 </main><script type="module" src="./auth.js"></script></body>
 </html>
