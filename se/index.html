@@ -28,6 +28,11 @@ table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left} th
 </form>
 <button id="logout" type="button" hidden>ログアウト</button>
 <section id="list" hidden aria-label="瀬の試し"><table><thead><tr><th scope="col">番号</th><th scope="col">種別</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table></section>
+<section id="checks" hidden>
+<h2>日ごとの記録</h2><p>ボタンを押すと空欄、○、×の順に切り替わります。</p>
+<div id="choices"></div>
+<h3>直近14日</h3><table><thead><tr><th>日付</th><th>傘</th><th>ドーム</th><th>前日の点数</th></tr></thead><tbody id="history"></tbody></table>
+<h3>効いた率・点数をつけた率</h3><ul id="rates"></ul></section>
 <p id="status" role="status">ログイン機能を読み込んでいます。ボタンが有効にならない場合はSafariで開き直してください。</p>
 </main><script type="module" src="./auth.js"></script></body>
 </html>

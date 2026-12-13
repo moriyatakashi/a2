@@ -1,4 +1,5 @@
 import {SE_ENDPOINT, parseEntries} from "../tasks_view.js";
+import {clearChecks, showChecks} from "./checks.js";
 import {KEEP_SECONDS, keepState} from "./keep.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
@@ -24,6 +25,7 @@ const start = el("start"), logout = el("logout"), factor = el("factor"), code = 
 let generation = 0, timer, challenge = null, busy = false, active = true;
 
 function clearRows() {
+  clearChecks();
   generation++;
   clearTimeout(timer);
   el("list").hidden = true;
@@ -48,7 +50,7 @@ async function leave() {
   }
   controls();
 }
-async function refresh() {
+async function refresh(change = null) {
   clearRows();
   controls();
   if (!active || document.hidden || busy) return;
@@ -84,8 +86,17 @@ async function refresh() {
     const entries = parseEntries(await response.json());
     if (!entries) throw new Error();
     if (!current()) return;
+    const checks = await fetch(SE_ENDPOINT, {method: "POST",
+      headers: {Authorization: "Bearer " + result.token, "Content-Type": "application/json"},
+      body: JSON.stringify(change || {action: "check-get"}),
+      cache: "no-store", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(10000)});
+    if (!current()) return;
+    if (checks.status === 401 || checks.status === 403) { await leave(); return; }
+    if (!checks.ok) throw new Error();
+    const data = await checks.json();
     const latest = await user.getIdTokenResult();
     if (!current() || !await valid(latest) || !current()) return;
+    showChecks(data, change => { if (current()) refresh(change); });
     for (const item of entries) {
       const row = document.createElement("tr");
       for (const value of [item.番号, item.種別, item.状態]) {
@@ -98,7 +109,10 @@ async function refresh() {
     el("list").hidden = !entries.length;
     message(entries.length ? "瀬の試しを表示しています。" : "瀬の試しは0件です。");
   } catch {
-    if (current()) message("瀬の試しを取得できません。ページを開き直してください。");
+    if (current()) {
+      clearRows();
+      message("通信に失敗しました。ページを開き直して記録を確認してください。");
+    }
   }
 }
 start.addEventListener("click", async () => {
@@ -151,5 +165,5 @@ el("cancel").addEventListener("click", () => {
 logout.addEventListener("click", leave);
 window.addEventListener("pagehide", () => { active = false; clearRows(); });
 window.addEventListener("pageshow", () => { active = true; refresh(); });
-document.addEventListener("visibilitychange", refresh);
-onAuthStateChanged(auth, refresh);
+document.addEventListener("visibilitychange", () => refresh());
+onAuthStateChanged(auth, () => refresh());
