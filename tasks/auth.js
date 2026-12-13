@@ -1,4 +1,4 @@
-import {ENDPOINT, SE_ENDPOINT, parseEntries, parseTasks, rowsFor, messageFor} from "./tasks_view.js";
+import {ENDPOINT, SE_ENDPOINT, parseEntries, parseTasks, rowsFor, messageFor} from "../tasks_view.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, inMemoryPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, signOut
