@@ -1,5 +1,5 @@
 import {submitWhenComplete, bindTable, ENDPOINT, parseTasks, rowsFor} from "../tasks_view.js";
-import {KEEP_SECONDS, keepState} from "../se/keep.js";
+import {keepState} from "../se/keep.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
@@ -63,7 +63,8 @@ async function refresh() {
   const current = () => generation === id && auth.currentUser === user;
   async function valid(result) {
     const claims = result.claims;
-    if (keepState(claims.auth_time, Math.floor(Date.now()/1000)) !== "keep" ||
+    const expires = Date.parse(result.expirationTime);
+    if (!Number.isFinite(expires) || expires <= Date.now() || keepState(claims.auth_time, Math.floor(Date.now()/1000)) !== "keep" ||
         claims.firebase?.sign_in_provider !== "google.com" ||
         claims.firebase?.sign_in_second_factor !== "totp") {
       await leave();
@@ -71,7 +72,7 @@ async function refresh() {
     }
     clearTimeout(timer);
     timer = setTimeout(() => { if (current()) refresh(); },
-      (claims.auth_time + KEEP_SECONDS + 1) * 1000 - Date.now());
+      expires - Date.now());
     return true;
   }
   try {
