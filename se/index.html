@@ -13,10 +13,11 @@ main {max-width:34rem;margin:auto;padding:1rem}
 button,input {font:inherit;min-height:44px;box-sizing:border-box}
 button {padding:.35rem .8rem}
 input {display:block;margin:.5rem 0;width:10rem}
+input[type="checkbox"]{display:inline;width:auto;min-height:0}
 table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left} th,td{padding:.4rem;border-bottom:1px solid currentColor;vertical-align:top;overflow-wrap:anywhere} th:first-child{width:3.6rem} th:nth-child(3),th:last-child{width:4.4rem} #list{margin:1.1rem 0} </style>
 </head>
 <body><main>
-<p><a href="../">a2 に戻る</a></p>
+<nav aria-label="ページ移動"><a href="../">トップ</a> · <a href="../tasks/">タスク一覧</a></nav>
 <h1>瀬の試し</h1>
 <p>Google と認証アプリでログインすると、瀬の試しを最長24時間閲覧できます。</p>
 <button id="start" type="button" disabled>Google でログイン</button>
@@ -27,7 +28,7 @@ table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left} th
 <button id="cancel" type="button">取り消す</button>
 </form>
 <button id="logout" type="button" hidden>ログアウト</button>
-<section id="list" hidden aria-label="瀬の試し"><table><thead><tr><th scope="col">番号</th><th scope="col">種別</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table></section>
+<section id="list" hidden aria-label="瀬の試し"><label><input type="checkbox" id="show-done"> 済も出す</label><table><thead><tr><th scope="col">番号</th><th scope="col">種別</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table></section>
 <section id="checks" hidden>
 <h2>日ごとの記録</h2><p>ボタンを押すと空欄、○、×の順に切り替わります。</p>
 <div id="choices"></div>

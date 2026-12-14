@@ -1,4 +1,4 @@
-import {SE_ENDPOINT, parseEntries} from "../tasks_view.js";
+import {submitWhenComplete, bindTable, SE_ENDPOINT, parseEntries} from "../tasks_view.js";
 import {clearChecks, showChecks} from "./checks.js";
 import {KEEP_SECONDS, keepState} from "./keep.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -24,12 +24,14 @@ const el = id => document.getElementById(id);
 const start = el("start"), logout = el("logout"), factor = el("factor"), code = el("code");
 let generation = 0, timer, challenge = null, busy = false, active = true;
 
+const entryTable = bindTable(el("rows"), el("show-done"));
+
 function clearRows() {
   clearChecks();
   generation++;
   clearTimeout(timer);
   el("list").hidden = true;
-  el("rows").replaceChildren();
+  entryTable.clear();
 }
 function controls() {
   start.disabled = busy || !!challenge || !!auth.currentUser;
@@ -97,15 +99,7 @@ async function refresh(change = null) {
     const latest = await user.getIdTokenResult();
     if (!current() || !await valid(latest) || !current()) return;
     showChecks(data, change => { if (current()) refresh(change); });
-    for (const item of entries) {
-      const row = document.createElement("tr");
-      for (const value of [item.番号, item.種別, item.状態]) {
-        const cell = document.createElement("td");
-        cell.textContent = value;
-        row.append(cell);
-      }
-      el("rows").append(row);
-    }
+    entryTable.show(entries.map(item => [item.番号, item.種別, item.状態]));
     el("list").hidden = !entries.length;
     message(entries.length ? "瀬の試しを表示しています。" : "瀬の試しは0件です。");
   } catch {
@@ -136,6 +130,7 @@ start.addEventListener("click", async () => {
     if (challenge) code.focus();
   }
 });
+submitWhenComplete(code, factor);
 factor.addEventListener("submit", async event => {
   event.preventDefault();
   if (busy || !challenge || !/^[0-9]{6}$/.test(code.value)) return;

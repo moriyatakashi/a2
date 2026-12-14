@@ -42,3 +42,41 @@ export function parseEntries(payload) {
   }
   return payload.entries;
 }
+
+export function submitWhenComplete(input, form) {
+  input.addEventListener("input", () => {
+    if (!form.hidden && /^[0-9]{6}$/.test(input.value)) form.requestSubmit();
+  });
+}
+
+const numberOrder = new Intl.Collator("ja", {numeric: true});
+
+export function bindTable(body, toggle) {
+  let rows = [];
+  function render() {
+    const fragment = document.createDocumentFragment();
+    for (const values of rows) {
+      if (!toggle.checked && values.at(-1) === "済") continue;
+      const tr = document.createElement("tr");
+      for (const value of values) {
+        const td = document.createElement("td");
+        td.textContent = value;
+        tr.append(td);
+      }
+      fragment.append(tr);
+    }
+    body.replaceChildren(fragment);
+  }
+  toggle.addEventListener("change", render);
+  return {
+    show(values) {
+      rows = values.slice().sort((a, b) => numberOrder.compare(a[0], b[0]));
+      render();
+    },
+    clear() {
+      rows = [];
+      toggle.checked = false;
+      body.replaceChildren();
+    }
+  };
+}
