@@ -1,4 +1,4 @@
-import {submitWhenComplete, bindTable, ENDPOINT, SE_ENDPOINT, parseEntries, parseTasks, rowsFor, messageFor} from "../tasks_view.js";
+import {submitWhenComplete, bindTable, ENDPOINT, parseTasks, rowsFor, messageFor} from "../tasks_view.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, inMemoryPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, signOut
@@ -26,8 +26,6 @@ let generation = 0;
 
 function closeList() {
   generation++;
-  el("se-status").textContent = "";
-  el("se-rows").replaceChildren();
   list.hidden = true;
   taskTable.clear();
 }
@@ -40,40 +38,6 @@ el("close-list").addEventListener("click", () => {
   start.focus();
 });
 window.addEventListener("pagehide", dismissList);
-
-async function showEntries(user, attempt) {
-  const current = () => attempt === generation && auth.currentUser === user;
-  if (!current()) return;
-  const report = message => {
-    if (!current()) return;
-    el("se-status").textContent = message;
-    list.hidden = false;
-  };
-  try {
-    const token = await user.getIdToken();
-    if (!current()) return;
-    const response = await fetch(SE_ENDPOINT, {
-      headers: {Authorization: "Bearer " + token}, cache: "no-store",
-      credentials: "omit", redirect: "error", signal: AbortSignal.timeout(10000)
-    });
-    if (!response.ok) throw new Error();
-    const entries = parseEntries(await response.json());
-    if (!entries) throw new Error();
-    if (!current()) return;
-    for (const row of entries) {
-      const tr = document.createElement("tr");
-      for (const value of [row.番号, row.種別, row.状態]) {
-        const td = document.createElement("td");
-        td.textContent = value;
-        tr.append(td);
-      }
-      el("se-rows").append(tr);
-    }
-    report(entries.length ? "試行を表示しています。" : "瀬の試しは0件です。");
-  } catch {
-    report("瀬の試しを取得できません。");
-  }
-}
 
 async function showTasks(user, attempt) {
   try {
@@ -151,7 +115,7 @@ factor.addEventListener("submit", async event => {
     const {user} = await active.resolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(active.uid, digits));
     challenge = null;
     try {
-      [message] = await Promise.all([showTasks(user, attempt), showEntries(user, attempt)]);
+      message = await showTasks(user, attempt);
     } finally {
       await signOut(auth);
     }
