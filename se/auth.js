@@ -96,7 +96,7 @@ async function refresh(change = null) {
     if (!current()) return;
     if (checks.status === 401 || checks.status === 403) {
       await leave();
-      if (change) message("更新には再ログインが必要です。本人確認後にもう一度選んでください。");
+      if (change) message("本人確認が切れました。ログイン後にもう一度選んでください。");
       return;
     }
     if (!checks.ok) throw new Error();
