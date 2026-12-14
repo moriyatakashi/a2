@@ -1,6 +1,6 @@
 import {submitWhenComplete, bindTable, SE_ENDPOINT, parseEntries} from "../tasks_view.js";
 import {clearChecks, showChecks} from "./checks.js";
-import {KEEP_SECONDS, keepState} from "./keep.js";
+import {keepState} from "./keep.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
@@ -65,7 +65,8 @@ async function refresh(change = null) {
   const current = () => generation === id && auth.currentUser === user;
   async function valid(result) {
     const claims = result.claims;
-    if (keepState(claims.auth_time, Math.floor(Date.now()/1000)) !== "keep" ||
+    const expires = Date.parse(result.expirationTime);
+    if (!Number.isFinite(expires) || expires <= Date.now() || keepState(claims.auth_time, Math.floor(Date.now()/1000)) !== "keep" ||
         claims.firebase?.sign_in_provider !== "google.com" ||
         claims.firebase?.sign_in_second_factor !== "totp") {
       await leave();
@@ -73,7 +74,7 @@ async function refresh(change = null) {
     }
     clearTimeout(timer);
     timer = setTimeout(() => { if (current()) refresh(); },
-      (claims.auth_time + KEEP_SECONDS + 1) * 1000 - Date.now());
+      expires - Date.now());
     return true;
   }
   try {
@@ -93,7 +94,11 @@ async function refresh(change = null) {
       body: JSON.stringify(change || {action: "check-get"}),
       cache: "no-store", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(10000)});
     if (!current()) return;
-    if (checks.status === 401 || checks.status === 403) { await leave(); return; }
+    if (checks.status === 401 || checks.status === 403) {
+      await leave();
+      if (change) message("本人確認が切れました。ログイン後にもう一度選んでください。");
+      return;
+    }
     if (!checks.ok) throw new Error();
     const data = await checks.json();
     const latest = await user.getIdTokenResult();
