@@ -1,4 +1,4 @@
-import {ENDPOINT, SE_ENDPOINT, parseEntries, parseTasks, rowsFor, messageFor} from "../tasks_view.js";
+import {submitWhenComplete, bindTable, ENDPOINT, SE_ENDPOINT, parseEntries, parseTasks, rowsFor, messageFor} from "../tasks_view.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, inMemoryPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, signOut
@@ -21,6 +21,7 @@ provider.setCustomParameters({prompt:"select_account"});
 const el = id => document.getElementById(id);
 const start = el("start"), factor = el("factor"), code = el("code"), status = el("status");
 const list = el("list"), body = el("rows");
+const taskTable = bindTable(body, el("show-done"));
 let generation = 0;
 
 function closeList() {
@@ -28,7 +29,7 @@ function closeList() {
   el("se-status").textContent = "";
   el("se-rows").replaceChildren();
   list.hidden = true;
-  body.replaceChildren();
+  taskTable.clear();
 }
 function dismissList() {
   closeList();
@@ -86,17 +87,7 @@ async function showTasks(user, attempt) {
     if (!tasks) return "一覧の形式を確認できず、読めません。";
     if (attempt !== generation) return "一覧を閉じました。";
     if (!tasks.length) return "やりとりは0件です。";
-    const rows = document.createDocumentFragment();
-    for (const values of rowsFor(tasks)) {
-      const tr = document.createElement("tr");
-      for (const value of values) {
-        const td = document.createElement("td");
-        td.textContent = value;
-        tr.append(td);
-      }
-      rows.append(tr);
-    }
-    body.replaceChildren(rows);
+    taskTable.show(rowsFor(tasks));
     list.hidden = false;
     return "一覧を表示しています。";
   } catch {
@@ -145,6 +136,7 @@ start.addEventListener("click", async () => {
     if (challenge) code.focus();
   }
 });
+submitWhenComplete(code, factor);
 factor.addEventListener("submit", async event => {
   event.preventDefault();
   const active = challenge;
