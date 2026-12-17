@@ -88,7 +88,7 @@ async function refresh() {
     if (!tasks) throw new Error();
     const latest = await user.getIdTokenResult();
     if (!current() || !await valid(latest) || !current()) return;
-    taskTable.show(rowsFor(tasks));
+    taskTable.show(rowsFor(tasks), {presorted: true});
     el("list").hidden = !tasks.length;
     message(tasks.length ? "一覧を表示しています。" : "やりとりは0件です。");
   } catch {
