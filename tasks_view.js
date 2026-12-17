@@ -12,18 +12,23 @@ export function parseTasks(payload) {
   if (!hasFields(payload, ["tasks"]) || !Array.isArray(payload.tasks) || payload.tasks.length > 200) return null;
   const tasks = [];
   for (const item of payload.tasks) {
-    if (!hasFields(item, ["id", "owner", "state", "title"])) return null;
+    const fields = ["id", "owner", "state", "title"];
+    if (!hasFields(item, fields) && !hasFields(item, [...fields, "order"])) return null;
     const {id, owner, state, title} = item;
     if (typeof id !== "string" || id.length < 1 || id.length > 64 || /[^A-Za-z0-9_-]/.test(id) ||
         !owners.has(owner) || !states.has(state) ||
         typeof title !== "string" || title.length > 40 || /[\x00-\x1f\x7f]/.test(title)) return null;
-    tasks.push({id, owner, state, title});
+    const task = {id, owner, state, title};
+    if (Number.isInteger(item.order) && item.order >= 1 && item.order <= 9999) task.order = item.order;
+    tasks.push(task);
   }
   return tasks;
 }
 
 export function rowsFor(tasks) {
-  return tasks.map(({id, owner, state, title}) => [id, title || "（題名なし）", owners.get(owner), states.get(state)]);
+  const sorted = tasks.slice().sort((a, b) =>
+    (a.order ?? Infinity) - (b.order ?? Infinity) || numberOrder.compare(a.id, b.id));
+  return sorted.map(({id, owner, state, title}) => [id, title || "（題名なし）", owners.get(owner), states.get(state)]);
 }
 
 export function messageFor(status) {
@@ -69,8 +74,8 @@ export function bindTable(body, toggle) {
   }
   toggle.addEventListener("change", render);
   return {
-    show(values) {
-      rows = values.slice().sort((a, b) => numberOrder.compare(a[0], b[0]));
+    show(values, {presorted = false} = {}) {
+      rows = presorted ? values.slice() : values.slice().sort((a, b) => numberOrder.compare(a[0], b[0]));
       render();
     },
     clear() {
