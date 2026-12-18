@@ -13,13 +13,15 @@ export function parseTasks(payload) {
   const tasks = [];
   for (const item of payload.tasks) {
     const fields = ["id", "owner", "state", "title"];
-    if (!hasFields(item, fields) && !hasFields(item, [...fields, "order"])) return null;
+    const extra = ["order", "detail"].filter(key => item !== null && typeof item === "object" && Object.hasOwn(item, key));
+    if (!hasFields(item, [...fields, ...extra])) return null;
     const {id, owner, state, title} = item;
     if (typeof id !== "string" || id.length < 1 || id.length > 64 || /[^A-Za-z0-9_-]/.test(id) ||
         !owners.has(owner) || !states.has(state) ||
         typeof title !== "string" || title.length > 40 || /[\x00-\x1f\x7f]/.test(title)) return null;
     const task = {id, owner, state, title};
     if (Number.isInteger(item.order) && item.order >= 1 && item.order <= 9999) task.order = item.order;
+    if (readDetail(item.detail)) task.detail = item.detail;
     tasks.push(task);
   }
   return tasks;
@@ -29,6 +31,11 @@ export function rowsFor(tasks) {
   const sorted = tasks.slice().sort((a, b) =>
     (a.order ?? Infinity) - (b.order ?? Infinity) || numberOrder.compare(a.id, b.id));
   return sorted.map(({id, owner, state, title}) => [id, title || "（題名なし）", owners.get(owner), states.get(state)]);
+}
+
+// 3欄（目指すこと・いま・次）を番号ごとにまとめる。bindTable の show(..., {details}) に渡す。
+export function detailsFor(tasks) {
+  return new Map(tasks.filter(task => task.detail).map(task => [task.id, task.detail]));
 }
 
 export function messageFor(status) {
@@ -56,8 +63,8 @@ export function submitWhenComplete(input, form) {
 
 const numberOrder = new Intl.Collator("ja", {numeric: true});
 
-// Details are supplied explicitly by a caller. The existing authenticated
-// list contract deliberately does not parse or fetch them.
+// Details arrive as an optional "detail" field of each task (沢 owner_view).
+// Malformed details are dropped and the row stays a plain row.
 const detailFields = [["goal", "目指すこと"], ["now", "いま"], ["next", "次"]];
 let tableSerial = 0;
 
