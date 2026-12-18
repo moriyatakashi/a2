@@ -67,3 +67,16 @@ test('hidden completed rows stay hidden and clearing drops displayed details', (
   table.show(rowsFor(parseTasks({tasks: [row("K-99-3")]})));
   assert.equal(body.children.length, 1);
 });
+
+test('details sent by 沢 inside each task reach the table', async () => {
+  const {detailsFor} = await import('../tasks_view.js');
+  const tasks = parseTasks({tasks: [{...row("K-1"), detail}, {...row("K-2"), order: 5, detail: {goal: "a"}}, row("K-3")]});
+  assert.equal(tasks.length, 3);
+  assert.deepEqual(tasks[0].detail, detail);
+  assert.equal(tasks[1].detail, undefined);
+  assert.equal(tasks[1].order, 5);
+  assert.deepEqual([...detailsFor(tasks)], [["K-1", detail]]);
+  assert.equal(parseTasks({tasks: [{...row("K-1"), extra: 1}]}), null);
+  const {body} = mount([{...row("K-1"), detail}], detailsFor(parseTasks({tasks: [{...row("K-1"), detail}]})));
+  assert.equal(body.children.length, 2);
+});
