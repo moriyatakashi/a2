@@ -28,6 +28,13 @@ nav a::after { content: "→" }
 button, input { color: #163d38; background: #fffdf5; border: 1px solid #607b71; border-radius: .25rem }
 button:disabled { opacity: .55 }
 button:focus-visible, input:focus-visible { outline: 3px solid #006b5a; outline-offset: 2px }
+.task-number { max-width: 100%; padding: .15rem; font-size: .85rem; overflow-wrap: anywhere; text-align: left }
+.task-detail[hidden] { display: none }
+.task-detail td { background:#fffdf5; padding: .75rem }
+.task-detail dl { margin: 0 }
+.task-detail dt { font-weight: 700 }
+.task-detail dd { margin: 0 0 .5rem }
+.task-detail dd:last-child { margin-bottom: 0 }
 </style>
 </head>
 <body><main>
