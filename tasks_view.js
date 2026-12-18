@@ -56,10 +56,62 @@ export function submitWhenComplete(input, form) {
 
 const numberOrder = new Intl.Collator("ja", {numeric: true});
 
+// Details are supplied explicitly by a caller. The existing authenticated
+// list contract deliberately does not parse or fetch them.
+const detailFields = [["goal", "目指すこと"], ["now", "いま"], ["next", "次"]];
+let tableSerial = 0;
+
+function readDetail(value) {
+  if (!hasFields(value, detailFields.map(([key]) => key))) return null;
+  if (!detailFields.every(([key]) => typeof value[key] === "string" &&
+      value[key].trim().length > 0 && value[key].length <= 120 &&
+      !/[\x00-\x1f\x7f]/.test(value[key]))) return null;
+  return detailFields.map(([key, label]) => [label, value[key].trim()]);
+}
+
+function mountDetail(numberCell, taskId, detail, row, fragment, panelId) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "task-number";
+  button.textContent = taskId;
+  button.setAttribute("aria-label", taskId + " の詳細");
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("aria-controls", panelId);
+  numberCell.textContent = "";
+  numberCell.append(button);
+  fragment.append(row);
+
+  const panel = document.createElement("tr");
+  panel.id = panelId;
+  panel.className = "task-detail";
+  panel.hidden = true;
+  const cell = document.createElement("td");
+  cell.colSpan = row.children.length;
+  const fields = document.createElement("dl");
+  for (const [label, value] of detail) {
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    term.textContent = label;
+    description.textContent = value;
+    fields.append(term);
+    fields.append(description);
+  }
+  cell.append(fields);
+  panel.append(cell);
+  fragment.append(panel);
+  button.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    button.setAttribute("aria-expanded", String(!panel.hidden));
+  });
+}
+
 export function bindTable(body, toggle) {
   let rows = [];
+  let detailsById = new Map();
+  const tableId = ++tableSerial;
   function render() {
     const fragment = document.createDocumentFragment();
+    let rowIndex = 0;
     for (const values of rows) {
       if (!toggle.checked && values.at(-1) === "済") continue;
       const tr = document.createElement("tr");
@@ -68,18 +120,22 @@ export function bindTable(body, toggle) {
         td.textContent = value;
         tr.append(td);
       }
-      fragment.append(tr);
+      const detail = readDetail(detailsById.get(values[0]));
+      if (detail) mountDetail(tr.children[0], values[0], detail, tr, fragment, "task-detail-" + tableId + "-" + (++rowIndex));
+      else fragment.append(tr);
     }
     body.replaceChildren(fragment);
   }
   toggle.addEventListener("change", render);
   return {
-    show(values, {presorted = false} = {}) {
+    show(values, {presorted = false, details = null} = {}) {
+      detailsById = details instanceof Map ? new Map(details) : new Map();
       rows = presorted ? values.slice() : values.slice().sort((a, b) => numberOrder.compare(a[0], b[0]));
       render();
     },
     clear() {
       rows = [];
+      detailsById = new Map();
       toggle.checked = false;
       body.replaceChildren();
     }
