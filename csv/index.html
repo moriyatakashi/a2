@@ -18,8 +18,8 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <a href="../">トップ</a><h1>本人用 CSV メモ</h1>
 <button id="start" type="button" disabled>Google でログイン</button>
 <button id="logout" type="button" hidden>ログアウト</button>
-<form id="factor" hidden><label>認証アプリの6桁
-<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required pattern="[0-9]{6}"></label>
+<form id="factor" hidden><label>認証アプリの6桁（入力すると自動で確認します）
+<input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required pattern="[0-9]{6}"></label>
 <button>確認</button><button id="cancel" type="button">取り消す</button></form>
 <p id="status" role="status">ログイン機能を読み込んでいます。</p>
 <section id="workspace" hidden>
@@ -44,4 +44,4 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <button id="read" type="button">表IDの行を開く</button>
 <textarea id="quote" aria-label="議論用の参照と原文" readonly></textarea>
 </section>
-</main><script type="module" src="./owner.mjs?v=csv-table-1"></script></body></html>
+</main><script type="module" src="./owner.mjs?v=csv-login-1"></script></body></html>
