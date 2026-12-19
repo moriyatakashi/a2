@@ -1,6 +1,7 @@
 export const MATERIAL_ID = "electricity-billing-host-flow";
 export const MATERIAL_TABLE = "payment-methods";
 const AREA_MARKS = [
+  ["aa050", "顧客・契約異動"],
   ["aa100", "使用量・料金計算"],
   ["aa200", "請求"],
   ["aa300", "収納・消込"]
@@ -67,8 +68,28 @@ export function renderMaterial(doc, m) {
       m.upstream.map(node=>node.kind).join(",") === "interface,job,db") {
     const links=element(doc,"nav",undefined,"material-area-links");
     links.setAttribute("aria-label","業務領域");
-    const contents=[ [flow(doc,m.upstream.slice(0,2))], [flow(doc,m.upstream.slice(2))],
-      [lanes,element(doc,"h5","共通処理（案）"),flow(doc,m.common)] ];
+    const contract=[
+      {kind:"job",label:"契約異動の受付",detail:"引っ越し等に伴う開始・停止や変更を受け付ける。"},
+      {kind:"job",label:"契約異動の確認・登録",detail:"供給地点、契約、開始・停止・変更の適用日を確認する。"},
+      {kind:"db",label:"契約DB",detail:"適用日付きで反映し、aa100の料金計算に渡す。"}
+    ];
+    const metering=[
+      {...m.upstream[0],label:"検針データ受信IF",detail:"送配電側から対象地点・期間・使用量の計量結果を受け取る想定。"},
+      {kind:"job",label:"検針データ取込JOB",detail:"地点・期間・使用量を検証し、欠落や重複を確認する。"},
+      m.upstream[1]
+    ];
+    const exception=element(doc,"details",undefined,"material-branch");
+    exception.append(element(doc,"summary","本流とは別：未収時の督促（案）"),
+      element(doc,"p","支払期限を過ぎた未収の請求を抽出し、未取込・未照合の入金や対象外条件を確認してから案内する。入金が確認できたら督促対象から外す。"));
+    const report=element(doc,"details",undefined,"material-branch");
+    report.append(element(doc,"summary","本流とは別：収納日計表（案）"),
+      element(doc,"p","収納明細 → 日次集計JOB → 収納日計表。収納日ごとにルート別の件数・金額を集計し、消込済みと未照合を分ける。取込日や会社への入金日とは区別する。"));
+    const contents=[
+      [element(doc,"p","顧客からの申込みで変わる契約を記録します。"),flow(doc,contract)],
+      [element(doc,"p","aa050の契約条件と、送配電側の検針データが、料金計算で合流します。"),flow(doc,metering)],
+      [flow(doc,m.upstream.slice(2))],
+      [lanes,element(doc,"h5","共通処理（案）"),flow(doc,m.common),report,exception]
+    ];
     const sections=AREA_MARKS.map(([id,name],i)=>{
       const section=element(doc,"section",undefined,"material-area");
       const heading=element(doc,"h4",`${id}｜${name}`);
