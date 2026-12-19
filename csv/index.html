@@ -6,6 +6,14 @@
 <title>K-17 本人用 CSV メモ</title>
 <style>
 body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:0}main{max-width:46rem;padding:1rem;margin:auto}label{display:block;margin:.5rem 0}input,button,textarea{font:inherit;min-height:44px;max-width:100%;box-sizing:border-box}textarea{width:100%;height:8rem}button{margin:.25rem 0}fieldset{min-width:0}section{margin:1rem 0}
+.table-scroll{max-width:100%;overflow:auto;max-height:65vh;border:1px solid #b7c9bc;border-radius:.5rem;background:#fff;overscroll-behavior-inline:contain}
+.table-scroll:focus-visible{outline:2px solid #176b5e;outline-offset:2px}
+.table-scroll table{border-spacing:0;font-size:.92rem;line-height:1.45}
+.table-scroll th,.table-scroll td{padding:.55rem .75rem;min-width:9.5rem;max-width:18rem;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;border-right:1px solid #d5ded6;border-bottom:1px solid #d5ded6}
+.table-scroll thead th{position:sticky;top:0;z-index:2;background:#dcebe0}
+.table-scroll tr>*:first-child{position:sticky;left:0;min-width:3.4rem;max-width:9rem;background:#f1f6f0;z-index:1}
+.table-scroll thead tr>*:first-child{z-index:3;background:#dcebe0}
+.table-scroll caption{text-align:left;padding:.6rem .75rem;font-weight:600;background:#f1f6f0}
 </style></head><body><main>
 <a href="../">トップ</a><h1>本人用 CSV メモ</h1>
 <button id="start" type="button" disabled>Google でログイン</button>
@@ -16,6 +24,12 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <p id="status" role="status">ログイン機能を読み込んでいます。</p>
 <section id="workspace" hidden>
 <h2>保存先の表</h2><ul id="catalog"></ul><button id="reload" type="button">一覧を読み直す</button>
+<section id="table-preview" aria-labelledby="table-preview-title" hidden>
+<h2 id="table-preview-title">表の中身</h2>
+<p id="table-preview-status" role="status"></p>
+<p id="table-preview-hint" hidden>横にスクロールすると、右側の列も見られます。</p>
+<div id="table-preview-scroll" class="table-scroll" role="region" aria-label="表の全行" tabindex="0" hidden></div>
+</section>
 <h2>CSV を入れる</h2>
 <label>表ID（英小文字・数字・ハイフン） <input id="table-id" maxlength="40"></label>
 <label>表の名前 <input id="name" maxlength="80"></label>
@@ -30,4 +44,4 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <button id="read" type="button">表IDの行を開く</button>
 <textarea id="quote" aria-label="議論用の参照と原文" readonly></textarea>
 </section>
-</main><script type="module" src="./owner.mjs?v=csv-paste-2"></script></body></html>
+</main><script type="module" src="./owner.mjs?v=csv-table-1"></script></body></html>
