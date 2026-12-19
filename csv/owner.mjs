@@ -1,4 +1,4 @@
-import {ownerCall, importPlan, commitPlan, readCsvInput} from "./client.mjs";
+import {ownerCall, importPlan, commitPlan, readCsvInput} from "./client.mjs?v=csv-paste-2";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, inMemoryPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
