@@ -3,17 +3,27 @@
 <title>収納日計表ができるまで｜電力会社の料金システム</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f1f4ee;color:#173931;font:16px/1.65 system-ui,sans-serif}main{max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem)}a{color:#1d5b4d;text-underline-offset:.2em}h1{font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.25;margin:.4rem 0}h2{font-size:1.2rem;margin:0}.eyebrow,.lane{font-size:.85rem;letter-spacing:.06em;font-weight:700;color:#356357}.intro{margin:.65rem 0 1.75rem}.routes,.split{padding:0;margin:.65rem 0 0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.routes li,.box{border:1px solid #b7cbbd;border-radius:.65rem;background:#fff;padding:.7rem .9rem}.routes strong,.box strong{display:block}.routes small{font-size:.86rem;display:block}.arrow{text-align:center;color:#28574b;font-weight:700;margin:.35rem 0}.core{background:#dcece0;text-align:center}.summary{background:#deede6;border-color:#88b6a0}.settlement{background:#f8ecd7;border-color:#cbb78d}.split p,.box p{margin:.35rem 0 0}.split .arrow{margin-top:0}.example{margin-top:1.15rem;border-left:.25rem solid #ad823a;padding:.2rem .8rem;background:#fff8e9}.example p{margin:.2rem 0}footer{font-size:.88rem;margin-top:1.4rem}@media(max-width:32rem){.split{grid-template-columns:1fr}.routes li,.box{padding:.63rem}.intro{margin-bottom:1.1rem}}@media print{body{background:white}main{padding:0}.box,.routes li,.example{break-inside:avoid}}
+.counter{background:#fff8e9;border-color:#cbb78d}.counter-flow{list-style:none;margin:.55rem 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}.counter-flow li{background:white;border:1px solid #d8c8a7;border-radius:.45rem;padding:.5rem .65rem}.counter-flow li::marker{content:""}@media(max-width:38rem){.counter-flow{grid-template-columns:1fr}}
 </style></head><body><main>
 <nav><a href="../?table=payment-methods&amp;material=electricity-billing-host-flow">電力会社の料金システム図に戻る</a></nav>
 <header><p class="eyebrow">電力会社の料金システム ／ 収納・消込</p><h1>収納日計表ができるまで</h1>
-<p class="intro">入口は4つ。日計表を作る処理は共通です。</p></header>
+<p class="intro">通常の入口は4つ。電力会社が窓口で直接現金を受け取る場合は、結果ファイルの取込とは別に、窓口端末から登録します。</p></header>
 <section aria-labelledby="incoming"><h2 id="incoming">1. 支払方法ごとに結果を受け取る</h2>
 <ul class="routes"><li><strong>銀行振込</strong><small>銀行の入金明細</small></li><li><strong>払込票</strong><small>収納機関の収納確報</small></li><li><strong>クレジットカード</strong><small>決済代行会社の確定結果</small></li><li><strong>口座振替</strong><small>金融機関の振替結果</small></li></ul></section>
-<div class="arrow">↓ 4ルートが合流</div>
-<section class="box core"><h2>2. 収納結果を取り込み、請求と照合・消込</h2>
-<p>支払方法・金額・収納日を記録。請求先が特定できない明細は、未照合として分けます。</p></section>
+<div class="arrow">↓ 通常4ルートは外部からの結果を取込</div>
+<section class="box counter" aria-labelledby="counter-title">
+<span class="lane">aa300 電力会社・窓口オンライン ／ 例外ルート</span>
+<h2 id="counter-title">窓口で現金を直接受け取る場合</h2>
+<ol class="counter-flow">
+<li><strong>照会（読む）</strong>お客さま番号などで契約（aa050）を探し、対象の請求（aa200）と未収残高を確認。</li>
+<li><strong>受領</strong>窓口で現金を受け取る。電話で金額を案内するだけなら、ここには進まない。</li>
+<li><strong>収納登録（書く）</strong>担当者が端末から金額・収納日・対象請求を登録。請求を特定できなければ未照合として扱う。</li>
+</ol></section>
+<div class="arrow">↓ 外部結果の取込 ＋ 窓口オンラインの登録が合流</div>
+<section class="box core"><h2>2. 収納データを共通化し、請求と照合・消込</h2>
+<p>どちらの入口も収納データとして扱い、消込が確定した分だけ未収残高に反映します。元の請求額は上書きしません。</p></section>
 <div class="split">
-<section><div class="arrow">↓ 収納データを集計</div><div class="box summary"><span class="lane">aa300 収納・消込</span><h2>3. 収納日計表</h2><p>収納日ごとに、4区分それぞれの件数・金額と合計を出します。</p></div></section>
+<section><div class="arrow">↓ 収納データを集計</div><div class="box summary"><span class="lane">aa300 収納・消込</span><h2>3. 収納日計表（日次バッチ）</h2><p>収納日ごとに、通常4区分と、取扱いがある場合は窓口現金の件数・金額を集計します。</p></div></section>
 <section><div class="arrow">↓ 収納データ ＋ 実入金明細</div><div class="box settlement"><span class="lane">aa400 会計・入金照合</span><h2>別の処理：精算入金を照合</h2><p>精算明細や銀行の実入金と突き合わせ、差額や入金待ちを確認します。</p></div></section>
 </div>
 <aside class="example"><p><strong>カードの例：</strong>12月19日に収納として記録し、12月25日に代行会社から入金された場合、収納日計表は19日分、実入金の照合は25日分です。</p></aside>
