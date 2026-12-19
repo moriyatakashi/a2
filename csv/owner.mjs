@@ -1,4 +1,4 @@
-import {ownerCall, importPlan, commitPlan} from "./client.mjs";
+import {ownerCall, importPlan, commitPlan, readCsvInput} from "./client.mjs";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, inMemoryPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
@@ -31,7 +31,8 @@ function clear() {
   clearPlan();
   el("workspace").hidden = true;
   el("catalog").replaceChildren();
-  for (const id of ["table-id","name","file","version","quote"]) el(id).value = "";
+  for (const id of ["table-id","name","file","csv-paste","version","quote"]) el(id).value = "";
+  el("clear-file").hidden = true;
   el("row").value = "1";
 }
 function controls() {
@@ -104,15 +105,16 @@ async function refresh() {
   });
 }
 el("reload").onclick = refresh;
-for (const id of ["table-id","name","file"]) {
+el("file").addEventListener("change", () => { el("clear-file").hidden = !el("file").files.length; });
+el("clear-file").onclick = () => { el("file").value = ""; el("clear-file").hidden = true; clearPlan(); };
+for (const id of ["table-id","name","file","csv-paste"]) {
   el(id).addEventListener("input", clearPlan);
   el(id).addEventListener("change", clearPlan);
 }
 el("inspect").onclick = () => run(async (user,current) => {
   clearPlan();
   const seq = edit, file = el("file").files[0];
-  if (!file || file.size > 128 * 1024) throw Error("128KBまでのCSVを選んでください。");
-  const csv = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer());
+  const csv = await readCsvInput(file, el("csv-paste").value);
   if (!current() || seq !== edit) return;
   const input = importPlan({tableId:el("table-id").value,name:el("name").value,csv},tables);
   const summary = await call(user,input);
@@ -131,6 +133,8 @@ el("save").onclick = () => run(async (user,current) => {
   if (result?.dryRun !== false || result?.tableId !== request.tableId || result.version !== request.expectedVersion+1)
     throw Error("保存応答が一致しません。");
   el("file").value = "";
+  el("clear-file").hidden = true;
+  el("csv-paste").value = "";
   const data = await call(user);
   if (!current()) return;
   renderCatalog(data.tables);
