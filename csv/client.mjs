@@ -30,3 +30,20 @@ export function commitPlan(plan, output) {
     throw Error("確認結果が一致しません。");
   return Object.freeze({...plan, dryRun:false});
 }
+
+export async function readCsvInput(file, pasted) {
+  const limit = 128 * 1024;
+  const hasPaste = pasted.trim().length !== 0;
+  if (hasPaste && file) throw Error("ファイル選択を解除するか、貼り付け欄を空にしてください。");
+  if (hasPaste) {
+    if (new TextEncoder().encode(pasted).length > limit) throw Error("CSVは128 KiBまでです。");
+    return pasted;
+  }
+  if (!file || !file.size) throw Error("CSVファイルを選ぶか、CSVを貼り付けてください。");
+  if (file.size > limit) throw Error("CSVは128 KiBまでです。");
+  try {
+    return new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer());
+  } catch {
+    throw Error("UTF-8のCSVを選んでください。");
+  }
+}

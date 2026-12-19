@@ -19,7 +19,9 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <h2>CSV を入れる</h2>
 <label>表ID（英小文字・数字・ハイフン） <input id="table-id" maxlength="40"></label>
 <label>表の名前 <input id="name" maxlength="80"></label>
-<label>UTF-8のCSV <input id="file" type="file" accept=".csv,text/csv"></label>
+<label>CSVファイルを選ぶ（UTF-8） <input id="file" type="file" accept=".csv,text/csv"></label>
+<button id="clear-file" type="button" hidden>ファイルの選択を解除</button>
+<label>または、CSVを貼り付ける <textarea id="csv-paste" placeholder="先頭行に列名を含めて貼り付け" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></label>
 <button id="inspect" type="button">送信して件数を確認（保存しない）</button>
 <p id="plan"></p><button id="save" type="button" hidden>確認したCSVを保存</button>
 <h2>原文を行番号で読む</h2>
