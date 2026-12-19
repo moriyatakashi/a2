@@ -2,7 +2,7 @@ import {ownerCall, importPlan, commitPlan, readCsvInput, loadTableRows, makeTabl
 import {submitWhenComplete} from "../tasks_view.js";
 import {keepState} from "../se/keep.js";
 import {PILOT_ID, pilotRoute, rowLink, historicalRow, mountPilot} from "./focus.mjs?v=csv-focus-1";
-import {MATERIAL_ID, MATERIAL_TABLE, materialFrom, renderMaterial} from "./material.mjs?v=csv-material-1";
+import {MATERIAL_ID, MATERIAL_TABLE, materialFrom, renderMaterial} from "./material.mjs?v=csv-electricity-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
