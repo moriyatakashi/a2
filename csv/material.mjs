@@ -1,4 +1,4 @@
-export const MATERIAL_ID = "water-billing-host-flow";
+export const MATERIAL_ID = "electricity-billing-host-flow";
 export const MATERIAL_TABLE = "payment-methods";
 const kinds={external:"外部",interface:"IF",dataset:"DS",job:"JOB",db:"DB"};
 const short=(x,n)=>typeof x==="string"&&x.trim().length>0&&x.length<=n&&!x.includes("\0");
@@ -11,9 +11,9 @@ export function materialFrom(data) {
       m.source?.tableId!==MATERIAL_TABLE||!Number.isSafeInteger(m.source?.version)||m.source.version<1||
       !Array.isArray(m.lanes)||m.lanes.length!==4||
       !m.lanes.every(n=>n&&short(n.id,48)&&short(n.title,60)&&short(n.lead,250)&&blocks(n.outbound,true)&&blocks(n.inbound))||
-      new Set(m.lanes.map(x=>x.id)).size!==4||!blocks(m.common)||
+      new Set(m.lanes.map(x=>x.id)).size!==4||!blocks(m.common)||!blocks(m.upstream)||
       !Array.isArray(m.checks)||!m.checks.length||m.checks.length>8||!m.checks.every(x=>short(x,140))||
-      m.original?.name!=="water-billing-host-flow.html"||m.original?.mediaType!=="text/html"||
+      m.original?.name!=="electricity-retailer-system-flow.html"||m.original?.mediaType!=="text/html"||
       !short(m.original?.text,32768)||new TextEncoder().encode(m.original.text).length>32768)
     throw Error("図の資料データを読み取れません。");
   return m;
@@ -56,7 +56,8 @@ export function renderMaterial(doc, m) {
     doc.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),10000);
   };
-  root.append(legend,lanes,element(doc,"h4","共通処理（案）"),flow(doc,m.common),
+  root.append(legend,element(doc,"h4","使用量の取込から請求確定まで"),flow(doc,m.upstream),
+    lanes,element(doc,"h4","共通処理（案）"),flow(doc,m.common),
     element(doc,"h4","実物で確認するところ"),checks,download);
   return root;
 }
