@@ -4,7 +4,8 @@ const AREA_MARKS = [
   ["aa050", "顧客・契約異動"],
   ["aa100", "使用量・料金計算"],
   ["aa200", "請求"],
-  ["aa300", "収納・消込"]
+  ["aa300", "収納・消込"],
+  ["aa400", "会計・入金照合"]
 ];
 const kinds={external:"外部",interface:"IF",dataset:"DS",job:"JOB",db:"DB"};
 const short=(x,n)=>typeof x==="string"&&x.trim().length>0&&x.length<=n&&!x.includes("\0");
@@ -84,11 +85,21 @@ export function renderMaterial(doc, m) {
     const report=element(doc,"details",undefined,"material-branch");
     report.append(element(doc,"summary","本流とは別：収納日計表（案）"),
       element(doc,"p","収納明細 → 日次集計JOB → 収納日計表。収納日ごとにルート別の件数・金額を集計し、消込済みと未照合を分ける。取込日や会社への入金日とは区別する。"));
+    const accounting=[
+      {kind:"interface",label:"会計連携IF",detail:"aa300の収納・消込実績を、日計などの形で会計側へ渡す。"},
+      {kind:"dataset",label:"銀行明細・精算明細",detail:"実際に会社口座へ入金された日と金額を受け取る。"},
+      {kind:"job",label:"精算入金照合JOB",detail:"収納・消込実績と精算入金を突合し、手数料、差額、未入金などを分ける。"},
+      {kind:"db",label:"会計DB・照合履歴",detail:"金額、処理日、照合結果と根拠を記録する。"}
+    ];
+    const writeOff=element(doc,"details",undefined,"material-branch");
+    writeOff.append(element(doc,"summary","収納とは別：貸倒処理（案）"),
+      element(doc,"p","aa300の未収管理で回収不能と判断し、承認を受けたものだけ会計へ連携する。支払済みにはせず、理由・承認・処理履歴を別に残す。"));
     const contents=[
       [element(doc,"p","顧客からの申込みで変わる契約を記録します。"),flow(doc,contract)],
       [element(doc,"p","aa050の契約条件と、送配電側の検針データが、料金計算で合流します。"),flow(doc,metering)],
       [flow(doc,m.upstream.slice(2))],
-      [lanes,element(doc,"h5","共通処理（案）"),flow(doc,m.common),report,exception]
+      [lanes,element(doc,"h5","共通処理（案）"),flow(doc,m.common),report,exception],
+      [element(doc,"p","請求への消込と、会社口座への資金入金・会計記録は別に追います。"),flow(doc,accounting),writeOff]
     ];
     const sections=AREA_MARKS.map(([id,name],i)=>{
       const section=element(doc,"section",undefined,"material-area");
