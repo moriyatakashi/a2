@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>収納日計表ができるまで｜電力会社の料金システム</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4ee;color:#173931;font:16px/1.65 system-ui,sans-serif}main{max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem)}a{color:#1d5b4d;text-underline-offset:.2em}h1{font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.25;margin:.4rem 0}h2{font-size:1.2rem;margin:0}.eyebrow,.lane{font-size:.85rem;letter-spacing:.06em;font-weight:700;color:#356357}.intro{margin:.65rem 0 1.75rem}.routes,.split{padding:0;margin:.65rem 0 0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.routes li,.box{border:1px solid #b7cbbd;border-radius:.65rem;background:#fff;padding:.7rem .9rem}.routes strong,.box strong{display:block}.routes small{font-size:.86rem;display:block}.arrow{text-align:center;color:#28574b;font-weight:700;margin:.35rem 0}.core{background:#dcece0;text-align:center}.summary{background:#deede6;border-color:#88b6a0}.settlement{background:#f8ecd7;border-color:#cbb78d}.split p,.box p{margin:.35rem 0 0}.split .arrow{margin-top:0}.example{margin-top:1.15rem;border-left:.25rem solid #ad823a;padding:.2rem .8rem;background:#fff8e9}.example p{margin:.2rem 0}footer{font-size:.88rem;margin-top:1.4rem}@media(max-width:32rem){.split{grid-template-columns:1fr}.routes li,.box{padding:.63rem}.intro{margin-bottom:1.1rem}}@media print{body{background:white}main{padding:0}.box,.routes li,.example{break-inside:avoid}}
+</style></head><body><main>
+<nav><a href="../?table=payment-methods&amp;material=electricity-billing-host-flow">電力会社の料金システム図に戻る</a></nav>
+<header><p class="eyebrow">電力会社の料金システム ／ 収納・消込</p><h1>収納日計表ができるまで</h1>
+<p class="intro">入口は4つ。日計表を作る処理は共通です。</p></header>
+<section aria-labelledby="incoming"><h2 id="incoming">1. 支払方法ごとに結果を受け取る</h2>
+<ul class="routes"><li><strong>銀行振込</strong><small>銀行の入金明細</small></li><li><strong>払込票</strong><small>収納機関の収納確報</small></li><li><strong>クレジットカード</strong><small>決済代行会社の確定結果</small></li><li><strong>口座振替</strong><small>金融機関の振替結果</small></li></ul></section>
+<div class="arrow">↓ 4ルートが合流</div>
+<section class="box core"><h2>2. 収納結果を取り込み、請求と照合・消込</h2>
+<p>支払方法・金額・収納日を記録。請求先が特定できない明細は、未照合として分けます。</p></section>
+<div class="split">
+<section><div class="arrow">↓ 収納データを集計</div><div class="box summary"><span class="lane">aa300 収納・消込</span><h2>3. 収納日計表</h2><p>収納日ごとに、4区分それぞれの件数・金額と合計を出します。</p></div></section>
+<section><div class="arrow">↓ 収納データ ＋ 実入金明細</div><div class="box settlement"><span class="lane">aa400 会計・入金照合</span><h2>別の処理：精算入金を照合</h2><p>精算明細や銀行の実入金と突き合わせ、差額や入金待ちを確認します。</p></div></section>
+</div>
+<aside class="example"><p><strong>カードの例：</strong>12月19日に収納として記録し、12月25日に代行会社から入金された場合、収納日計表は19日分、実入金の照合は25日分です。</p></aside>
+<footer>業務フローのモデルです。収納日として採用する日付や計上ルールは事業者によって異なります。</footer>
+</main></body></html>
