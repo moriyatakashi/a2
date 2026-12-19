@@ -17,8 +17,11 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <section id="workspace" hidden>
 <h2>保存先の表</h2><ul id="catalog"></ul><button id="reload" type="button">一覧を読み直す</button>
 <h2>CSV を入れる</h2>
-<label>表ID（英小文字・数字・ハイフン） <input id="table-id" maxlength="40"></label>
-<label>表の名前 <input id="name" maxlength="80"></label>
+<p>新規ならCSVだけで進められます。表IDと表名は空欄でもかまいません。</p>
+<button id="new-table" type="button">新しい表にする</button>
+<label>表ID（空欄で自動発行） <input id="table-id" maxlength="40"></label>
+<label>表の名前（空欄で仮の名前） <input id="name" maxlength="80"></label>
+<button id="rename" type="button" disabled>既存の表の名前だけ変更</button>
 <label>CSVファイルを選ぶ（UTF-8） <input id="file" type="file" accept=".csv,text/csv"></label>
 <button id="clear-file" type="button" hidden>ファイルの選択を解除</button>
 <label>または、CSVを貼り付ける <textarea id="csv-paste" placeholder="先頭行に列名を含めて貼り付け" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></label>
@@ -30,4 +33,4 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <button id="read" type="button">表IDの行を開く</button>
 <textarea id="quote" aria-label="議論用の参照と原文" readonly></textarea>
 </section>
-</main><script type="module" src="./owner.mjs?v=csv-paste-2"></script></body></html>
+</main><script type="module" src="./owner.mjs?v=csv-auto-1"></script></body></html>
