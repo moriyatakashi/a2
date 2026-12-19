@@ -1,5 +1,10 @@
 export const MATERIAL_ID = "electricity-billing-host-flow";
 export const MATERIAL_TABLE = "payment-methods";
+const AREA_MARKS = [
+  ["aa100", "使用量・料金計算"],
+  ["aa200", "請求"],
+  ["aa300", "収納・消込"]
+];
 const kinds={external:"外部",interface:"IF",dataset:"DS",job:"JOB",db:"DB"};
 const short=(x,n)=>typeof x==="string"&&x.trim().length>0&&x.length<=n&&!x.includes("\0");
 const blocks=(x,empty=false)=>Array.isArray(x)&&x.length<11&&(empty||x.length>0)&&x.every(n=>
@@ -56,8 +61,30 @@ export function renderMaterial(doc, m) {
     doc.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),10000);
   };
-  root.append(legend,element(doc,"h4","使用量の取込から請求確定まで"),flow(doc,m.upstream),
-    lanes,element(doc,"h4","共通処理（案）"),flow(doc,m.common),
-    element(doc,"h4","実物で確認するところ"),checks,download);
+  root.append(legend);
+  // These assignments document the verified draft revision, not generic job order.
+  if (m.revision === 1 && m.upstream.length === 3 &&
+      m.upstream.map(node=>node.kind).join(",") === "interface,job,db") {
+    const links=element(doc,"nav",undefined,"material-area-links");
+    links.setAttribute("aria-label","業務領域");
+    const contents=[ [flow(doc,m.upstream.slice(0,2))], [flow(doc,m.upstream.slice(2))],
+      [lanes,element(doc,"h5","共通処理（案）"),flow(doc,m.common)] ];
+    const sections=AREA_MARKS.map(([id,name],i)=>{
+      const section=element(doc,"section",undefined,"material-area");
+      const heading=element(doc,"h4",`${id}｜${name}`);
+      heading.id="material-"+id;
+      section.setAttribute("aria-labelledby",heading.id);
+      const link=element(doc,"a",`${id} ${name}`);
+      link.href="#"+heading.id;
+      links.append(link);
+      section.append(heading,...contents[i]);
+      return section;
+    });
+    root.append(links,...sections);
+  } else {
+    root.append(element(doc,"h4","使用量の取込から請求確定まで"),flow(doc,m.upstream),lanes,
+      element(doc,"h4","共通処理（案）"),flow(doc,m.common));
+  }
+  root.append(element(doc,"h4","実物で確認するところ"),checks,download);
   return root;
 }
