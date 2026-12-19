@@ -1,0 +1,178 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
+  signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+const settings={persistence:browserLocalPersistence,popupRedirectResolver:browserPopupRedirectResolver};
+const fresh=initializeAuth(initializeApp({
+  apiKey: "AIzaSyDC02m-6rtywp6qmXQ8LGQ-VSfXBIRvxO8",
+  authDomain: "sawa-roreki.firebaseapp.com",
+  projectId: "sawa-roreki",
+  appId: "1:745419768759:web:cc63690386424c42cd1e32"
+},"a2-daily-score"),settings);
+const legacy=initializeAuth(initializeApp({
+  apiKey: "AIzaSyDuPw8nMuFWx8ghV5ZeBGETeiNII3uk4l8",
+  authDomain: "ab01-9f35a.firebaseapp.com",
+  projectId: "ab01-9f35a",
+  storageBucket: "ab01-9f35a.firebasestorage.app",
+  messagingSenderId: "502154862201",
+  appId: "1:502154862201:web:4ca0c72225af6bd0147ea8",
+},"a2-daily-score-legacy"),settings);
+const E=id=>document.getElementById(id);
+const pointsButtons=[...document.querySelectorAll("[data-points]")];
+const localDay=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
+E("day").value=localDay;E("month").value=localDay.slice(0,7);
+let score=null,pending=null,busy=false,challenge=null,epoch=0;
+const pvalue=[75,80,85,90,95];
+const writerName={owner:"本人",koma:"こま（代理）",suma:"すま（代理）"};
+const categoryName={private:"プライベート",work:"仕事",other:"その他"};
+const endpoint="https://asia-northeast2-sawa-roreki.cloudfunctions.net/sawa-owner-csv";
+const oldBase="https://firestore.googleapis.com/v1/projects/ab01-9f35a/databases/(default)/documents/scores/";
+class RequestError extends Error {constructor(status,code){super(code);this.status=status;this.code=code}}
+async function req(url,token,options={},acceptMissing=false){
+  const r=await fetch(url,{...options,credentials:"omit",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
+    headers:{Authorization:"Bearer "+token,...(options.body?{"Content-Type":"application/json"}:{})}});
+  if(acceptMissing&&r.status===404)return null;
+  let body;try{body=await r.json()}catch{throw new RequestError(r.status,"unverified_response")}
+  if(!r.ok)throw new RequestError(r.status,body?.error);
+  return body;
+}
+function provider(){const p=new GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});return p}
+async function newer(){
+  const u=fresh.currentUser;
+  if(!u)throw new RequestError(401,"login");
+  const t=await u.getIdTokenResult(), c=t.claims;
+  if(fresh.currentUser!==u || c.firebase?.sign_in_provider!=="google.com" ||
+     c.firebase?.sign_in_second_factor!=="totp")throw new RequestError(403,"login");
+  return {user:u,token:t.token};
+}
+async function legacyToken(){
+  const n=fresh.currentUser,o=legacy.currentUser;
+  if(!n?.emailVerified||!o?.emailVerified||n.email!==o.email)throw new RequestError(403,"legacy_login");
+  const t=await o.getIdTokenResult();
+  if(fresh.currentUser!==n||legacy.currentUser!==o||t.claims.firebase?.sign_in_provider!=="google.com")
+    throw new RequestError(403,"legacy_login");
+  return t.token;
+}
+async function newApi(p){
+  const {token}=await newer();
+  return req(endpoint,token,{method:"POST",body:JSON.stringify(p)});
+}
+async function readOld(day){
+  const q=new URLSearchParams({"mask.fieldPaths":"score"});
+  return req(oldBase+day+"?"+q,await legacyToken(),{},true);
+}
+function readOldPoints(doc){
+  const f=doc?.fields?.score;
+  if(!f)return null;
+  return Number(f.integerValue??f.doubleValue);
+}
+async function writeOld(p){
+  const current=await readOld(p.record.date);
+  if(readOldPoints(current)===p.record.points)return;
+  if((current?.updateTime??null)!==p.oldTime)throw new RequestError(409,"old_changed");
+  const q=new URLSearchParams({"updateMask.fieldPaths":"score"});
+  if(p.oldTime)q.set("currentDocument.updateTime",p.oldTime);else q.set("currentDocument.exists","false");
+  await req(oldBase+p.record.date+"?"+q,await legacyToken(),{method:"PATCH",body:JSON.stringify({fields:{score:{integerValue:String(p.record.points)}}})});
+}
+function linkText(e){if(e.code==="recent_auth_required")return "新の保存には6桁での再ログインが必要です。";
+  if(e.code==="legacy_login")return "旧の日々記録に同じGoogleアカウントでログインしてください。";
+  if(e.status===409||e.code==="old_changed")return "別の入力で更新されました。読み直して確認してください。";
+  return "通信または認証を確認してください。";}
+function controls(){
+  const signed=!!fresh.currentUser;
+  E("login").hidden=signed&&!pending;
+  E("login").disabled=busy||!!challenge; E("mfa").hidden=!challenge;
+  E("legacy-login").hidden=!signed||!!legacy.currentUser;E("legacy-login").disabled=busy;
+  E("logout").hidden=!signed&&!legacy.currentUser;E("logout").disabled=busy;
+  E("retry").hidden=!pending;E("retry").disabled=busy;
+  E("discard").hidden=!pending;E("discard").disabled=busy;E("save").disabled=busy||!!pending;
+}
+E("login").onclick=async()=>{
+  if(busy)return;busy=true;controls();
+  try{if(fresh.currentUser)await signOut(fresh);await signInWithPopup(fresh,provider());}
+  catch(e){if(e.code==="auth/multi-factor-auth-required"){
+    const m=getMultiFactorResolver(fresh,e);
+    const hint=m.hints.find(x=>x.factorId===TotpMultiFactorGenerator.FACTOR_ID);
+    if(hint){challenge={m,hint};E("status").textContent="認証アプリの6桁を入力してください。";}
+  }if(!challenge)E("status").textContent="ログインを完了できませんでした。";}
+  finally{busy=false;controls();if(challenge)E("code").focus();}
+};
+E("mfa").onsubmit=async e=>{
+  e.preventDefault();if(busy||!challenge||!/^\d{6}$/.test(E("code").value))return;
+  busy=true;const {m,hint}=challenge;const code=E("code").value;E("code").value="";controls();
+  try{await m.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(hint.uid,code));challenge=null;}
+  catch{E("status").textContent="6桁を確認できませんでした。";}
+  finally{busy=false;controls();}
+};
+E("code").addEventListener("input",()=>{if(/^\d{6}$/.test(E("code").value)) E("mfa").requestSubmit()});
+E("legacy-login").onclick=async()=>{
+  if(busy)return;busy=true;controls();try{
+    await signInWithPopup(legacy,provider());await legacyToken();E("status").textContent="旧のログインを確認しました。";
+  }catch(e){await signOut(legacy);E("status").textContent=linkText(e);}finally{busy=false;controls();}
+};
+E("logout").onclick=async()=>{
+  busy=true;epoch++;pending=null;challenge=null;E("note").value="";E("code").value="";
+  E("result").textContent="";E("records").replaceChildren();E("content").hidden=true;E("history").hidden=true;controls();
+  try{await Promise.all([signOut(fresh),signOut(legacy)]);}finally{busy=false;controls();}
+};
+async function records(month){return (await newApi({action:"hibi-list",month})).records;}
+async function show(){
+  const gen=++epoch, month=E("month").value;
+  E("records").replaceChildren();E("content").hidden=true;E("history").hidden=true;
+  if(!fresh.currentUser)return;
+  try{
+    const list=await records(month);
+    if(gen!==epoch)return;
+    for(const r of list.slice().sort((a,b)=>b.date.localeCompare(a.date))){
+      const li=document.createElement("li"),t=document.createElement("strong"),p=document.createElement("p");
+      t.textContent=[r.date,r.points==null?"":r.points+"点",categoryName[r.category],writerName[r.writer]].filter(Boolean).join(" ｜ ");
+      p.textContent=r.note;li.append(t,p);E("records").append(li);
+    }
+    E("history-status").textContent=list.length?list.length+"件":"この月はまだ記録がありません";
+    E("content").hidden=false;E("history").hidden=false;E("status").textContent="";
+  }catch(e){if(gen===epoch)E("status").textContent=linkText(e);}
+}
+for(const b of pointsButtons)b.onclick=()=>{
+  const p=Number(b.dataset.points);score=score===p?null:p;
+  for(const k of pointsButtons)k.setAttribute("aria-pressed",String(Number(k.dataset.points)===score));
+  if(score!==null&&score!==85)E("details").open=true;
+};
+async function perform(){
+  const p=pending;if(!p)return;
+  try{
+    if(!p.newDone){
+      const saved=await newApi(p.record);
+      if(saved.record?.requestId!==p.record.requestId)throw new RequestError(503,"unverified_response");
+      p.newDone=true;
+    }
+    if(p.oldNeeded&&!p.oldDone){await writeOld(p);p.oldDone=true;}
+    E("result").textContent="新：保存済み ／ 旧："+(p.oldNeeded?"保存済み":"対象外");
+    pending=null;
+    E("note").value="";E("category").value="";score=null;pointsButtons.forEach(b=>b.setAttribute("aria-pressed","false"));
+    E("month").value=p.record.date.slice(0,7);await show();
+  }catch(e){
+    E("result").textContent=(p.newDone?"新：保存済み ／ 旧：未確認。":"新：未確認 ／ 旧：書き込みなし。")+linkText(e);
+  }
+}
+E("form").onsubmit=async e=>{
+  e.preventDefault();if(busy||pending)return;
+  const day=E("day").value, who=E("writer").value, note=E("note").value.trim(),points=score;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||(!pvalue.includes(points)&&!note))return;
+  busy=true;controls();try{
+    const oldNeeded=who==="owner"&&points!==null;
+    const list=await records(day.slice(0,7)), current=list.find(r=>r.date===day);
+    const previous=oldNeeded?await readOld(day):null;
+    const previousPoints=readOldPoints(previous);
+    if((current||(previousPoints!==null&&previousPoints!==points))&&!window.confirm(day+" の既存の記録を更新しますか？"))return;
+    pending={oldNeeded,oldTime:previous?.updateTime??null,record:{action:"hibi-save",date:day,points,
+      category:E("category").value,note,writer:who,requestId:crypto.randomUUID(),expected:current?.requestId??null}};
+    await perform();
+  }catch(e){E("result").textContent="書き込みは開始していません。"+linkText(e);}
+  finally{busy=false;controls();}
+};
+E("retry").onclick=async()=>{if(busy||!pending)return;busy=true;controls();try{await perform();}finally{busy=false;controls();}};
+E("discard").onclick=async()=>{pending=null;E("result").textContent="再試行を中止しました。済んだ保存は取り消していません。";controls();await show()};
+E("month").onchange=show;
+onAuthStateChanged(fresh,()=>{controls();void show()});
+onAuthStateChanged(legacy,controls);
+controls();
