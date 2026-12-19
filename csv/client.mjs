@@ -47,3 +47,18 @@ export async function readCsvInput(file, pasted) {
     throw Error("UTF-8のCSVを選んでください。");
   }
 }
+
+export function withCsvDefaults(form, tables, uuid = () => crypto.randomUUID()) {
+  const tableId = form.tableId.trim() || "csv-" + uuid();
+  const existing = tables.find(t => t.tableId === tableId);
+  if (!form.tableId.trim() && existing) throw Error("IDが重複しました。もう一度お試しください。");
+  const name = form.name.trim() || existing?.name || "仮の表 " + tableId.slice(-8);
+  return {tableId, name, csv:form.csv};
+}
+
+export function renamePlan(table, name) {
+  const clean = name.trim();
+  if (!table || !clean || clean.length > 80 || /[\r\n]/.test(clean)) throw Error("一覧から表を選び、80文字以内の新しい名前を入力してください。");
+  return {action:"csv-rename", tableId:table.tableId, name:clean,
+    expectedName:table.name, expectedVersion:table.latestVersion};
+}
