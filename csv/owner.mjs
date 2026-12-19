@@ -1,4 +1,4 @@
-import {ownerCall, importPlan, commitPlan, readCsvInput} from "./client.mjs?v=csv-paste-2";
+import {ownerCall, importPlan, commitPlan, readCsvInput, loadTableRows, makeTable} from "./client.mjs?v=csv-table-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, inMemoryPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
@@ -24,7 +24,18 @@ const start = el("start"), factor = el("factor"), code = el("code");
 let challenge, authBusy = false, epoch = 0, edit = 0, busy = false, tables = [], plan = null;
 const say = text => { el("status").textContent = text; };
 function clearPlan() { edit++; plan = null; el("plan").textContent = ""; el("save").hidden = true; }
+function clearTablePreview() {
+  el("table-preview").hidden = true;
+  el("table-preview-status").textContent = "";
+  el("table-preview-hint").hidden = true;
+  const scroll = el("table-preview-scroll");
+  scroll.hidden = true;
+  scroll.replaceChildren();
+  scroll.scrollLeft = 0;
+  scroll.scrollTop = 0;
+}
 function clear() {
+  clearTablePreview();
   epoch++;
   busy = false;
   tables = [];
@@ -40,6 +51,7 @@ function controls() {
   factor.hidden = !challenge;
   el("logout").hidden = !auth.currentUser;
   for (const id of ["reload","inspect","save","read"]) el(id).disabled = busy;
+  for (const button of el("catalog").querySelectorAll("button")) button.disabled = busy;
   for (const button of factor.querySelectorAll("button")) button.disabled = authBusy;
 }
 function describe(error) {
@@ -62,7 +74,27 @@ async function call(user, payload) {
   if (auth.currentUser !== user) throw Error("authentication_required");
   return ownerCall(result.token, payload);
 }
+function showTable(table) {
+  return run(async (user, current) => {
+    clearTablePreview();
+    el("table-preview").hidden = false;
+    el("table-preview-status").textContent = `${table.name} v${table.latestVersion} を読み込んでいます。`;
+    try {
+      const rows = await loadTableRows(table, payload => call(user, payload), current);
+      if (!current()) return;
+      const scroll = el("table-preview-scroll");
+      scroll.replaceChildren(makeTable(document, table, rows));
+      scroll.hidden = false;
+      el("table-preview-hint").hidden = false;
+      el("table-preview-status").textContent = `${rows.length} 行・${table.columns.length} 列`;
+    } catch (error) {
+      if (current()) el("table-preview-status").textContent =
+        `表を表示できませんでした。 ${describe(error)}`;
+    }
+  });
+}
 function renderCatalog(items) {
+  clearTablePreview();
   if (!Array.isArray(items) || items.some(t => !/^[a-z0-9][a-z0-9-]{0,39}$/.test(t.tableId) ||
       typeof t.name !== "string" || !Number.isInteger(t.latestVersion))) throw Error("一覧の形式が不正です。");
   tables = items;
@@ -71,10 +103,13 @@ function renderCatalog(items) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = `${t.name}（${t.tableId} / v${t.latestVersion}）`;
+    button.disabled = busy;
     button.onclick = () => {
+      if (busy) return;
       clearPlan();
       el("name").value = t.name; el("table-id").value = t.tableId; el("version").value = "";
       el("quote").value = "";
+      return showTable(t);
     };
     item.append(button);
     return item;
