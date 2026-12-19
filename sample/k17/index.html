@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>K-17 CSV メモの試作</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f2e9;color:#163d38;font:1rem/1.6 system-ui,sans-serif;margin:0}main{max-width:52rem;margin:auto;padding:1rem}label{display:block;margin:.6rem 0}input,select,button,textarea{font:inherit;min-height:44px;max-width:100%}textarea{display:block;width:100%;min-height:7rem}button{margin:.25rem 0}.scroll{max-height:17rem;overflow:auto;border:1px solid #a1ae9d} table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.45rem;border-bottom:1px solid #a1ae9d;min-width:5rem;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#e7eee3}section{margin-block:1.25rem}
+</style>
+</head>
+<body>
+<main>
+<a href="../">sample に戻る</a>
+<h1>CSV メモの試作</h1>
+<p>この画面だけで試します。ファイルは外に送信せず、閉じると消えます。</p>
+<label>表の名前（同じ名前なら新版）<br><input id="name" value="坂のはがき" maxlength="80"></label>
+<label>CSV を選ぶ（UTF-8）<br><input id="file" type="file" accept=".csv,text/csv"></label>
+<button id="demo" type="button">架空のCSVを試す</button>
+<p id="status" role="status"></p>
+<section id="preview" hidden><h2>取り込み前の確認</h2><p id="preview-info"></p><div class="scroll" tabindex="0" aria-label="取り込み前の表"><table id="preview-table"></table></div><button id="add" type="button">この画面にだけ追加</button></section>
+<section id="saved" hidden><h2>この画面で開いた表</h2>
+<label>表 <select id="table"></select></label>
+<label>版 <select id="version"></select></label>
+<label>行 <select id="row"></select></label>
+<label>こま・すまに渡す参照と原文（コピー用）<textarea id="quote" readonly></textarea></label>
+</section>
+</main>
+<script type="module" src="./csv.mjs"></script>
+</body>
+</html>
