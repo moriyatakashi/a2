@@ -172,6 +172,20 @@ function chooseTable(table) {
   el("version").value = "";
   el("quote").value = "";
 }
+function catalogRoute(href, catalog) {
+  const url = new URL(href);
+  const ids = url.searchParams.getAll("table");
+  if (ids.length !== 1) return null;
+  const table = catalog.find(t => t.tableId === ids[0]) ??
+    catalog.find(t => typeof t.alias === "string" && /^[a-z0-9]{5}$/.test(t.alias) && t.alias === ids[0]);
+  if (!table) return null;
+  if (table.tableId === PILOT_ID) {
+    url.searchParams.set("table", table.tableId);
+    return pilotRoute(url.href);
+  }
+  if (url.searchParams.has("version") || url.searchParams.has("row")) return null;
+  return {tableId:table.tableId};
+}
 function renderCatalog(items) {
   clearTablePreview();
   if (!Array.isArray(items) || items.some(t => !/^[a-z0-9][a-z0-9-]{0,39}$/.test(t.tableId) ||
@@ -181,15 +195,17 @@ function renderCatalog(items) {
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = `${t.name}（${t.tableId} / v${t.latestVersion}）`;
+    const alias = typeof t.alias === "string" && /^[a-z0-9]{5}$/.test(t.alias) ? `${t.alias} ` : "";
+    button.textContent = `${alias}${t.name}（${t.tableId} / v${t.latestVersion}）`;
     button.disabled = busy;
     button.onclick = () => {
       if (busy) return;
       chooseTable(t);
       if (t.tableId === PILOT_ID) {
         window.history.replaceState(null,"",rowLink(window.location.href,{}));
-      } else if (pilotRoute(window.location.href)) {
+      } else {
         const url = new URL(window.location.href); url.search = ""; url.hash = "";
+        if (alias) url.searchParams.set("table",t.alias);
         window.history.replaceState(null,"",url.href);
       }
       return showTable(t);
@@ -225,7 +241,7 @@ async function refresh() {
     el("workspace").hidden = false;
     say("本人用の一覧を開きました。");
   });
-  const route = pilotRoute(window.location.href);
+  const route = catalogRoute(window.location.href,tables);
   if(route && active && auth.currentUser && !el("workspace").hidden) {
     const chosen = tables.find(t=>t.tableId===route.tableId);
     if(chosen){
