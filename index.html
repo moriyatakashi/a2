@@ -13,7 +13,12 @@
 body { margin: 0 }
 main { max-width: 48rem; margin: auto; padding: clamp(2rem, 9vw, 6rem) clamp(1.25rem, 5vw, 4rem) }
 h1 { margin: 0 0 2rem; padding-top: .35em; border-top: .12em solid; font: 500 clamp(4rem, 14vw, 9rem)/1.1 Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: -.05em }
-nav { margin-top: 3rem; border-top: 1px solid #9caea3 }
+nav { display: grid; gap: 1.5rem; margin-top: 2rem }
+nav section { border-top: 1px solid #9caea3; min-width: 0 }
+nav h2 { font-size: .95rem; margin: .55rem .25rem 0 }
+nav a small { display: block; font-size: .84rem; font-weight: normal; color: #3e5e55 }
+#daily:empty { display: none }
+@media(min-width:42rem){nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 a, a:visited { display: flex; align-items: center; justify-content: space-between; padding: 1.2rem .25rem; border-bottom: 1px solid #9caea3; color: inherit; text-decoration: none; font-size: 1.25rem }
 a:hover { background: #e4eadf }
 a:focus-visible { outline: 3px solid #006b5a; outline-offset: 2px }
@@ -26,10 +31,16 @@ a:focus-visible { outline: 3px solid #006b5a; outline-offset: 2px }
 <main>
 <h1>a2</h1>
 <p id="daily"></p>
-<nav aria-label="入口">
-<a href="tasks/">タスク一覧<span aria-hidden="true">→</span></a>
-<a href="days/">日ごとの記録<span aria-hidden="true">→</span></a>
-<a href="csv/">CSV 取り込み<span aria-hidden="true">→</span></a>
+<nav aria-label="a2の入口">
+<section aria-labelledby="work-heading">
+<h2 id="work-heading">作業</h2>
+<a href="tasks/"><span>タスク一覧<small>次にやることを見る</small></span><span aria-hidden="true">→</span></a>
+<a href="days/"><span>日ごとの記録<small>その日の出来事を振り返る</small></span><span aria-hidden="true">→</span></a>
+</section>
+<section aria-labelledby="materials-heading">
+<h2 id="materials-heading">資料</h2>
+<a href="csv/"><span>資料を見る<small>表や関連する図を開く・CSVを取り込む</small></span><span aria-hidden="true">→</span></a>
+</section>
 </nav>
 <p class="sample-note"><a href="sample/">sample</a></p>
 </main>
