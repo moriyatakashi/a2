@@ -2,6 +2,7 @@ import {ownerCall, importPlan, commitPlan, readCsvInput, loadTableRows, makeTabl
 import {submitWhenComplete} from "../tasks_view.js";
 import {keepState} from "../se/keep.js";
 import {PILOT_ID, pilotRoute, rowLink, historicalRow, mountPilot} from "./focus.mjs?v=csv-focus-1";
+import {MATERIAL_ID, MATERIAL_TABLE, materialFrom, renderMaterial} from "./material.mjs?v=csv-material-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
@@ -28,7 +29,13 @@ let challenge, authBusy = false, epoch = 0, edit = 0, busy = false, tables = [],
 let active = true, sessionTimer;
 const say = text => { el("status").textContent = text; };
 function clearPlan() { edit++; plan = null; el("plan").textContent = ""; el("save").hidden = true; }
+function clearMaterial() {
+  el("material-panel").hidden = true;
+  el("material-status").textContent = "";
+  el("material-body").replaceChildren();
+}
 function clearTablePreview() {
+  clearMaterial();
   el("table-preview").hidden = true;
   el("table-preview-status").textContent = "";
   el("table-preview-hint").hidden = true;
@@ -57,7 +64,7 @@ function controls() {
   start.disabled = authBusy || !!challenge || !!auth.currentUser;
   factor.hidden = !challenge;
   el("logout").hidden = !auth.currentUser;
-  for (const id of ["reload","inspect","save","read"]) el(id).disabled = busy;
+  for (const id of ["reload","inspect","save","read","material-open"]) el(id).disabled = busy;
   for (const button of el("catalog").querySelectorAll("button")) button.disabled = busy;
   for (const button of factor.querySelectorAll("button")) button.disabled = authBusy;
 }
@@ -143,6 +150,7 @@ function showTable(table, route = null) {
         focus.replaceChildren(mountPilot(document,{table:actual,entries,requestedRow:route?.row,
           href:window.location.href,rerender:draw}));
         focus.hidden = false;
+        if (!old && table.tableId === MATERIAL_TABLE) el("material-panel").hidden = false;
         el("table-preview-status").textContent = old
           ? `${actual.name} v${actual.latestVersion} の参照行を表示中。最新版は表名をタップすると開けます。`
           : `${actual.name} v${actual.latestVersion}`;
@@ -220,9 +228,37 @@ async function refresh() {
   const route = pilotRoute(window.location.href);
   if(route && active && auth.currentUser && !el("workspace").hidden) {
     const chosen = tables.find(t=>t.tableId===route.tableId);
-    if(chosen){ chooseTable(chosen); await showTable(chosen, route); }
+    if(chosen){
+      chooseTable(chosen);
+      await showTable(chosen, route);
+      if (new URL(window.location.href).searchParams.get("material") === MATERIAL_ID &&
+          !el("material-panel").hidden) await openMaterial();
+    }
   }
 }
+function openMaterial() {
+  return run(async (user,current) => {
+    if (el("material-panel").hidden) return;
+    el("material-status").textContent = "関連資料を読み込んでいます。";
+    el("material-body").replaceChildren();
+    try {
+      const material = materialFrom(await call(user,{action:"material-get",tableId:MATERIAL_TABLE,materialId:MATERIAL_ID}));
+      if (!current() || el("material-panel").hidden) return;
+      el("material-body").replaceChildren(renderMaterial(document,material));
+      el("material-status").textContent = "図を表示しました。";
+      const url = new URL(window.location.href);
+      url.searchParams.set("table",MATERIAL_TABLE);
+      url.searchParams.set("material",MATERIAL_ID);
+      window.history.replaceState(null,"",url.href);
+    } catch(error) {
+      if(rejectedSession(error)) throw error;
+      if(current()) el("material-status").textContent = error.message === "not_found"
+        ? "この資料はまだ登録されていません。"
+        : "今はこの資料を開けません。";
+    }
+  });
+}
+el("material-open").onclick = openMaterial;
 el("reload").onclick = refresh;
 el("file").addEventListener("change", () => { el("clear-file").hidden = !el("file").files.length; });
 el("clear-file").onclick = () => { el("file").value = ""; el("clear-file").hidden = true; clearPlan(); };
