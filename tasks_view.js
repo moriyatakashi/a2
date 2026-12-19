@@ -64,7 +64,7 @@ export function submitWhenComplete(input, form) {
 const numberOrder = new Intl.Collator("ja", {numeric: true});
 
 // Details arrive as an optional "detail" field of each task (沢 owner_view).
-// Malformed details are dropped and the row stays a plain row.
+// Malformed details are ignored; the task page can still show its saved fields.
 const detailFields = [["goal", "目指すこと"], ["now", "いま"], ["next", "次"]];
 let tableSerial = 0;
 
@@ -115,6 +115,7 @@ function mountDetail(numberCell, taskId, detail, row, fragment, panelId) {
 export function bindTable(body, toggle) {
   let rows = [];
   let detailsById = new Map();
+  let showSavedFields = false;
   const tableId = ++tableSerial;
   function render() {
     const fragment = document.createDocumentFragment();
@@ -127,7 +128,9 @@ export function bindTable(body, toggle) {
         td.textContent = value;
         tr.append(td);
       }
-      const detail = readDetail(detailsById.get(values[0]));
+      const detail = readDetail(detailsById.get(values[0])) ?? (showSavedFields
+        ? [["題名", values[1]], ["担当", values[2]], ["状態", values[3]]]
+        : null);
       if (detail) mountDetail(tr.children[0], values[0], detail, tr, fragment, "task-detail-" + tableId + "-" + (++rowIndex));
       else fragment.append(tr);
     }
@@ -135,7 +138,8 @@ export function bindTable(body, toggle) {
   }
   toggle.addEventListener("change", render);
   return {
-    show(values, {presorted = false, details = null} = {}) {
+    show(values, {presorted = false, details = null, showSaved = false} = {}) {
+      showSavedFields = showSaved === true;
       detailsById = details instanceof Map ? new Map(details) : new Map();
       rows = presorted ? values.slice() : values.slice().sort((a, b) => numberOrder.compare(a[0], b[0]));
       render();
@@ -143,6 +147,7 @@ export function bindTable(body, toggle) {
     clear() {
       rows = [];
       detailsById = new Map();
+      showSavedFields = false;
       toggle.checked = false;
       body.replaceChildren();
     }
