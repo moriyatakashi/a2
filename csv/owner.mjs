@@ -25,6 +25,7 @@ let challenge, authBusy = false, epoch = 0, edit = 0, busy = false, tables = [],
 const say = text => { el("status").textContent = text; };
 function clearPlan() { edit++; plan = null; el("plan").textContent = ""; el("save").hidden = true; }
 function clear() {
+  el("excel-preview").dispatchEvent(new Event("excel-reset"));
   epoch++;
   busy = false;
   tables = [];

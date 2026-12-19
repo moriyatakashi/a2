@@ -2,10 +2,10 @@
 <html lang="ja"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'unsafe-inline'; frame-src https://sawa-roreki.firebaseapp.com https://accounts.google.com; connect-src https://asia-northeast2-sawa-roreki.cloudfunctions.net/sawa-owner-csv https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://sawa-roreki.firebaseapp.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'unsafe-inline'; worker-src 'self'; frame-src https://sawa-roreki.firebaseapp.com https://accounts.google.com; connect-src https://asia-northeast2-sawa-roreki.cloudfunctions.net/sawa-owner-csv https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://sawa-roreki.firebaseapp.com; base-uri 'none'; form-action 'none'">
 <title>K-17 本人用 CSV メモ</title>
 <style>
-body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:0}main{max-width:46rem;padding:1rem;margin:auto}label{display:block;margin:.5rem 0}input,button,textarea{font:inherit;min-height:44px;max-width:100%;box-sizing:border-box}textarea{width:100%;height:8rem}button{margin:.25rem 0}fieldset{min-width:0}section{margin:1rem 0}
+body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:0}main{max-width:46rem;padding:1rem;margin:auto}label{display:block;margin:.5rem 0}input,button,textarea,select{font:inherit;min-height:44px;max-width:100%;box-sizing:border-box}textarea{width:100%;height:8rem}button{margin:.25rem 0}fieldset{min-width:0}.excel-table-wrap{overflow:auto;max-height:24rem}#excel-table{border-collapse:collapse}#excel-table th,#excel-table td{border:1px solid #8da6a1;padding:.3rem .55rem;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}section{margin:1rem 0}
 </style></head><body><main>
 <a href="../">トップ</a><h1>本人用 CSV メモ</h1>
 <button id="start" type="button" disabled>Google でログイン</button>
@@ -22,10 +22,18 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <label>UTF-8のCSV <input id="file" type="file" accept=".csv,text/csv"></label>
 <button id="inspect" type="button">送信して件数を確認（保存しない）</button>
 <p id="plan"></p><button id="save" type="button" hidden>確認したCSVを保存</button>
+<fieldset id="excel-preview">
+<legend>Excel のプレビュー</legend>
+<p>ファイルはこのブラウザ内で読むだけです。送信・保存はしません。</p>
+<label>Excel（.xlsx、2 MiBまで） <input id="excel-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+<label id="excel-selector" hidden>シート <select id="excel-sheet"></select></label>
+<p id="excel-status" role="status"></p>
+<div class="excel-table-wrap"><table id="excel-table" aria-label="Excel プレビュー" hidden></table></div>
+</fieldset>
 <h2>原文を行番号で読む</h2>
 <label>版（空欄なら最新版） <input id="version" type="number" min="1" max="999999"></label>
 <label>データ行番号 <input id="row" type="number" value="1" min="1" max="100"></label>
 <button id="read" type="button">表IDの行を開く</button>
 <textarea id="quote" aria-label="議論用の参照と原文" readonly></textarea>
 </section>
-</main><script type="module" src="./owner.mjs"></script></body></html>
+</main><script type="module" src="./excel-preview.mjs"></script><script type="module" src="./owner.mjs"></script></body></html>
