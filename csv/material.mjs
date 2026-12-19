@@ -94,11 +94,17 @@ export function renderMaterial(doc, m) {
     const writeOff=element(doc,"details",undefined,"material-branch");
     writeOff.append(element(doc,"summary","収納とは別：貸倒処理（案）"),
       element(doc,"p","aa300の未収管理で回収不能と判断し、承認を受けたものだけ会計へ連携する。支払済みにはせず、理由・承認・処理履歴を別に残す。"));
+    const contractService=element(doc,"details",undefined,"material-branch");
+    contractService.append(element(doc,"summary","引っ越し：使用開始・使用停止（案）"),
+      element(doc,"p","顧客の申込みを小売側が受けて契約の適用日を登録します。送配電側の作業が必要なときは、小売側で依頼し、結果を確認します。止まっていた地点を新規契約に伴って使えるようにする手続きは「再点」と呼ぶ例があります。"));
+    const suspendedService=element(doc,"details",undefined,"material-branch");
+    suspendedService.append(element(doc,"summary","督促とは別：供給停止・供給再開（案）"),
+      element(doc,"p","未払い等による供給停止・再開は、対象・状況・必要な確認を経た別の分岐です。小売側は依頼・結果を管理し、実際の停止・再開は送配電側の作業として分けます。"));
     const contents=[
-      [element(doc,"p","顧客からの申込みで変わる契約を記録します。"),flow(doc,contract)],
+      [element(doc,"p","顧客からの申込みで変わる契約を記録します。"),flow(doc,contract),contractService],
       [element(doc,"p","aa050の契約条件と、送配電側の検針データが、料金計算で合流します。"),flow(doc,metering)],
       [flow(doc,m.upstream.slice(2))],
-      [lanes,element(doc,"h5","共通処理（案）"),flow(doc,m.common),report,exception],
+      [lanes,element(doc,"h5","共通処理（案）"),flow(doc,m.common),report,exception,suspendedService],
       [element(doc,"p","請求への消込と、会社口座への資金入金・会計記録は別に追います。"),flow(doc,accounting),writeOff]
     ];
     const sections=AREA_MARKS.map(([id,name],i)=>{
