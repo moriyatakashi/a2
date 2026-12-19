@@ -1,4 +1,4 @@
-import {submitWhenComplete, bindTable, ENDPOINT, parseTasks, rowsFor, detailsFor} from "../tasks_view.js";
+import {submitWhenComplete, bindTable, ENDPOINT, parseTasks, rowsFor, detailsFor} from "../tasks_view.js?v=task-buttons-1";
 import {keepState} from "../se/keep.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
@@ -88,7 +88,7 @@ async function refresh() {
     if (!tasks) throw new Error();
     const latest = await user.getIdTokenResult();
     if (!current() || !await valid(latest) || !current()) return;
-    taskTable.show(rowsFor(tasks), {presorted: true, details: detailsFor(tasks)});
+    taskTable.show(rowsFor(tasks), {presorted: true, details: detailsFor(tasks), showSaved: true});
     el("list").hidden = !tasks.length;
     message(tasks.length ? "一覧を表示しています。" : "やりとりは0件です。");
   } catch {
