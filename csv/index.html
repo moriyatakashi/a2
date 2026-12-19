@@ -14,6 +14,7 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 .table-scroll tr>*:first-child{position:sticky;left:0;min-width:3.4rem;max-width:9rem;background:#f1f6f0;z-index:1}
 .table-scroll thead tr>*:first-child{z-index:3;background:#dcebe0}
 .table-scroll caption{text-align:left;padding:.6rem .75rem;font-weight:600;background:#f1f6f0}
+#table-focus-controls details{margin:.5rem 0}#table-focus-controls fieldset{margin:.5rem 0;border:1px solid #b7c9bc;display:flex;flex-wrap:wrap;gap:0 .85rem}#table-focus-controls fieldset label{display:inline-flex;align-items:center;margin:.1rem 0;min-height:44px}#table-focus-controls input[type=text]{width:min(100%,35rem)}#table-focus-controls select{min-height:44px;max-width:100%;font:inherit}
 </style></head><body><main>
 <a href="../">トップ</a><h1>本人用 CSV メモ</h1>
 <button id="start" type="button" disabled>Google でログイン</button>
@@ -27,6 +28,7 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <section id="table-preview" aria-labelledby="table-preview-title" hidden>
 <h2 id="table-preview-title">表の中身</h2>
 <p id="table-preview-status" role="status"></p>
+<div id="table-focus-controls" hidden></div>
 <p id="table-preview-hint" hidden>横にスクロールすると、右側の列も見られます。</p>
 <div id="table-preview-scroll" class="table-scroll" role="region" aria-label="表の全行" tabindex="0" hidden></div>
 </section>
@@ -44,4 +46,4 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 <button id="read" type="button">表IDの行を開く</button>
 <textarea id="quote" aria-label="議論用の参照と原文" readonly></textarea>
 </section>
-</main><script type="module" src="./owner.mjs?v=csv-login-1"></script></body></html>
+</main><script type="module" src="./owner.mjs?v=csv-focus-1"></script></body></html>
