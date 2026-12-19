@@ -1,4 +1,4 @@
-import {ownerCall, importPlan, commitPlan, readCsvInput} from "./client.mjs?v=csv-paste-2";
+import {ownerCall, importPlan, commitPlan, readCsvInput, withCsvDefaults, renamePlan} from "./client.mjs?v=csv-auto-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, inMemoryPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
@@ -35,15 +35,22 @@ function clear() {
   el("clear-file").hidden = true;
   el("row").value = "1";
 }
+function renameAvailability() {
+  const target = tables.find(t => t.tableId === el("table-id").value.trim());
+  const candidate = el("name").value.trim();
+  el("rename").disabled = busy || !target || !candidate || target.name === candidate;
+}
 function controls() {
+  renameAvailability();
   start.disabled = authBusy || !!challenge || !!auth.currentUser;
   factor.hidden = !challenge;
   el("logout").hidden = !auth.currentUser;
-  for (const id of ["reload","inspect","save","read"]) el(id).disabled = busy;
+  for (const id of ["reload","inspect","save","read","new-table"]) el(id).disabled = busy;
   for (const button of factor.querySelectorAll("button")) button.disabled = authBusy;
 }
 function describe(error) {
   const labels = {
+    name_changed:"名前が変わりました。一覧を読み直してから確認し直してください。",
     version_changed:"版が変わりました。一覧を読み直してから確認し直してください。",
     recent_auth_required:"保存には直近5分以内の認証が必要です。ログアウトして入り直してください。",
     owner_totp_required:"本人の Google＋6桁認証が必要です。",
@@ -75,6 +82,7 @@ function renderCatalog(items) {
       clearPlan();
       el("name").value = t.name; el("table-id").value = t.tableId; el("version").value = "";
       el("quote").value = "";
+      renameAvailability();
     };
     item.append(button);
     return item;
@@ -108,15 +116,23 @@ el("reload").onclick = refresh;
 el("file").addEventListener("change", () => { el("clear-file").hidden = !el("file").files.length; });
 el("clear-file").onclick = () => { el("file").value = ""; el("clear-file").hidden = true; clearPlan(); };
 for (const id of ["table-id","name","file","csv-paste"]) {
-  el(id).addEventListener("input", clearPlan);
+  el(id).addEventListener("input", () => { clearPlan(); renameAvailability(); });
   el(id).addEventListener("change", clearPlan);
 }
+el("new-table").onclick = () => {
+  clearPlan();
+  for (const id of ["table-id","name","version","quote"]) el(id).value = "";
+  renameAvailability();
+};
 el("inspect").onclick = () => run(async (user,current) => {
   clearPlan();
   const seq = edit, file = el("file").files[0];
   const csv = await readCsvInput(file, el("csv-paste").value);
   if (!current() || seq !== edit) return;
-  const input = importPlan({tableId:el("table-id").value,name:el("name").value,csv},tables);
+  const filled = withCsvDefaults({tableId:el("table-id").value,name:el("name").value,csv},tables);
+  const input = importPlan(filled,tables);
+  el("table-id").value = filled.tableId;
+  el("name").value = filled.name;
   const summary = await call(user,input);
   if (!current() || seq !== edit) return;
   plan = commitPlan(input,summary);
@@ -128,17 +144,35 @@ el("save").onclick = () => run(async (user,current) => {
   if (!plan) return;
   const request = plan;
   clearPlan();
+  const savedEdit = edit;
   const result = await call(user,request);
   if (!current()) return;
   if (result?.dryRun !== false || result?.tableId !== request.tableId || result.version !== request.expectedVersion+1)
     throw Error("保存応答が一致しません。");
-  el("file").value = "";
-  el("clear-file").hidden = true;
-  el("csv-paste").value = "";
+  if (edit === savedEdit) {
+    el("file").value = "";
+    el("clear-file").hidden = true;
+    el("csv-paste").value = "";
+    if (request.expectedVersion === 0) {
+      el("table-id").value = "";
+      el("name").value = "";
+    }
+  }
   const data = await call(user);
   if (!current()) return;
   renderCatalog(data.tables);
   say(`${result.name} v${result.version} を ${result.rowCount} 行保存しました。`);
+}, true);
+el("rename").onclick = () => run(async (user,current) => {
+  const target = tables.find(t => t.tableId === el("table-id").value.trim());
+  const request = renamePlan(target, el("name").value);
+  clearPlan();
+  const result = await call(user, request);
+  if (!current()) return;
+  if (result?.tableId !== request.tableId || result?.name !== request.name ||
+      result?.version !== request.expectedVersion) throw Error("改名の応答が一致しません。");
+  renderCatalog(tables.map(table => table.tableId === result.tableId ? {...table, name:result.name} : table));
+  say("表の名前を変更しました。行と版はそのままです。");
 }, true);
 el("read").onclick = () => run(async (user,current) => {
   el("quote").value = "";
