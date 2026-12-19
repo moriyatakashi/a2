@@ -1,6 +1,8 @@
 import {ownerCall, importPlan, commitPlan, readCsvInput, loadTableRows, makeTable} from "./client.mjs?v=csv-table-1";
+import {submitWhenComplete} from "../tasks_view.js";
+import {keepState} from "../se/keep.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import {initializeAuth, browserPopupRedirectResolver, inMemoryPersistence, GoogleAuthProvider,
+import {initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
@@ -12,7 +14,7 @@ const app = initializeApp({
   appId: "1:745419768759:web:cc63690386424c42cd1e32"
 }, "a2-csv");
 const auth = initializeAuth(app, {
-  persistence: inMemoryPersistence,
+  persistence: browserLocalPersistence,
   popupRedirectResolver: browserPopupRedirectResolver
 });
 const provider = new GoogleAuthProvider();
@@ -22,6 +24,7 @@ provider.setCustomParameters({prompt:"select_account"});
 const el = id => document.getElementById(id);
 const start = el("start"), factor = el("factor"), code = el("code");
 let challenge, authBusy = false, epoch = 0, edit = 0, busy = false, tables = [], plan = null;
+let active = true, sessionTimer;
 const say = text => { el("status").textContent = text; };
 function clearPlan() { edit++; plan = null; el("plan").textContent = ""; el("save").hidden = true; }
 function clearTablePreview() {
@@ -36,6 +39,7 @@ function clearTablePreview() {
 }
 function clear() {
   clearTablePreview();
+  clearTimeout(sessionTimer);
   epoch++;
   busy = false;
   tables = [];
@@ -66,13 +70,47 @@ function describe(error) {
   };
   return labels[error.message] ?? error.message;
 }
-async function call(user, payload) {
+const rejectedSession = error => ["authentication_required","owner_totp_required","http_401",
+  "auth/user-token-expired","auth/user-disabled","auth/invalid-user-token"].includes(error.message)
+  || ["auth/user-token-expired","auth/user-disabled","auth/invalid-user-token"].includes(error.code);
+async function leave(message = "ログアウトしました。") {
+  challenge = null;
+  code.value = "";
+  clear();
+  try { await signOut(auth); say(message); }
+  catch { say("ログアウトを完了できません。もう一度お試しください。"); }
+  controls();
+}
+async function tokenFor(user) {
+  const id = epoch;
   const result = await user.getIdTokenResult();
-  const claims = result.claims.firebase;
-  if (claims?.sign_in_provider !== "google.com" || claims?.sign_in_second_factor !== "totp")
-    throw Error("owner_totp_required");
-  if (auth.currentUser !== user) throw Error("authentication_required");
-  return ownerCall(result.token, payload);
+  if (!active || auth.currentUser !== user || epoch !== id) throw Error("authentication_required");
+  const claims = result.claims ?? {};
+  const expires = Date.parse(result.expirationTime), now = Date.now();
+  if (!Number.isFinite(expires) || expires <= now ||
+      keepState(claims.auth_time, Math.floor(now / 1000)) !== "keep" ||
+      claims.firebase?.sign_in_provider !== "google.com" ||
+      claims.firebase?.sign_in_second_factor !== "totp") throw Error("owner_totp_required");
+  clearTimeout(sessionTimer);
+  sessionTimer = setTimeout(checkSession, expires - now);
+  return result.token;
+}
+async function checkSession() {
+  const user = auth.currentUser, id = epoch;
+  if (!user || !active || document.hidden) return;
+  try { await tokenFor(user); }
+  catch (error) {
+    if (id !== epoch || auth.currentUser !== user || !active) return;
+    if (rejectedSession(error)) await leave("本人確認が切れました。もう一度ログインしてください。");
+    else {
+      clear();
+      controls();
+      say("本人確認を確認できませんでした。ページを開き直してください。");
+    }
+  }
+}
+async function call(user, payload) {
+  return ownerCall(await tokenFor(user), payload);
 }
 function showTable(table) {
   return run(async (user, current) => {
@@ -88,6 +126,7 @@ function showTable(table) {
       el("table-preview-hint").hidden = false;
       el("table-preview-status").textContent = `${rows.length} 行・${table.columns.length} 列`;
     } catch (error) {
+      if (rejectedSession(error)) throw error;
       if (current()) el("table-preview-status").textContent =
         `表を表示できませんでした。 ${describe(error)}`;
     }
@@ -123,12 +162,16 @@ async function run(work, writing = false) {
   const current = () => epoch === id && auth.currentUser === user;
   try { await work(user,current); }
   catch(error) {
-    if (current()) say(writing ? `保存を確認できません。再送せず、一覧を読み直してください。 ${describe(error)}` : describe(error));
+    if (current() && rejectedSession(error)) {
+      await leave(writing ? "本人確認が切れました。再送せず、ログイン後に一覧を読み直してください。"
+                          : "本人確認が切れました。もう一度ログインしてください。");
+    } else if (current()) say(writing ? `保存を確認できません。再送せず、一覧を読み直してください。 ${describe(error)}` : describe(error));
   } finally {
     if (current()) { busy = false; controls(); }
   }
 }
 async function refresh() {
+  if (!active || document.hidden || authBusy) return;
   clear(); controls();
   if (!auth.currentUser) { if (!challenge && !authBusy) say("Google と認証アプリの6桁でログインしてください。"); return; }
   await run(async (user,current) => {
@@ -197,12 +240,14 @@ start.onclick = async () => {
       if (hint) challenge = {resolver,uid:hint.uid};
     }
     say(challenge ? "認証アプリの6桁を入力してください。" : "ログインできませんでした。");
-  } finally { authBusy = false; controls(); }
+  } finally { authBusy = false; controls(); if (challenge) code.focus(); }
 };
+submitWhenComplete(code, factor);
 factor.onsubmit = async event => {
   event.preventDefault();
   if (authBusy || !challenge || !/^[0-9]{6}$/.test(code.value)) return;
   authBusy = true; controls();
+  say("6桁を確認しています。");
   const digits = code.value; code.value = "";
   try {
     await challenge.resolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(challenge.uid,digits));
@@ -210,15 +255,20 @@ factor.onsubmit = async event => {
   } catch(err) {
     if (err.code !== "auth/invalid-verification-code") challenge = null;
     say("6桁を確認できませんでした。");
-  } finally { authBusy = false; controls(); }
+  } finally { authBusy = false; controls(); if (challenge) code.focus(); }
   if (auth.currentUser) await refresh();
 };
-el("cancel").onclick = () => { challenge = null; code.value = ""; controls(); say("取り消しました。"); };
-el("logout").onclick = async () => {
-  clear();
-  try { await signOut(auth); say("ログアウトしました。"); }
-  catch { say("ログアウトを完了できません。もう一度お試しください。"); }
-};
-window.addEventListener("pagehide", clear);
-window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+el("cancel").onclick = () => { challenge = null; code.value = ""; controls(); say("取り消しました。"); start.focus(); };
+el("logout").onclick = () => leave();
+window.addEventListener("pagehide", () => { active = false; clear(); });
+window.addEventListener("pageshow", () => {
+  const returning = !active; active = true;
+  if (returning) refresh();
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && active && !authBusy && auth.currentUser) {
+    if (el("workspace").hidden && !busy) refresh();
+    else checkSession();
+  }
+});
 onAuthStateChanged(auth, () => { if (!authBusy) refresh(); });
