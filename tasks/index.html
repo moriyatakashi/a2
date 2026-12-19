@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'unsafe-inline'; frame-src https://sawa-roreki.firebaseapp.com https://accounts.google.com; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://sawa-roreki.firebaseapp.com https://sawa-owner-tasks-qr4p4ojpcq-dt.a.run.app https://sawa-owner-se-qr4p4ojpcq-dt.a.run.app; base-uri 'none'; form-action 'none'">
-<title>こまとすまのやりとり</title>
+<title>タスク一覧</title>
 <style>
 :root { color-scheme: light; background: #f4f2e9; color: #163d38; font: 100%/1.6 system-ui, sans-serif }
 * { box-sizing: border-box }
@@ -39,7 +39,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #006b5a; outline-
 </head>
 <body><main>
 <nav aria-label="ページ移動"><a href="../">トップ</a> · <a href="../days/">日ごとの記録</a></nav>
-<h1>こまとすまのやりとり</h1>
+<h1>タスク一覧</h1>
 <p>一覧には番号・題名・担当・状態が表示されます。</p>
 <button id="start" type="button" disabled>Google でログイン</button>
 <button id="logout" type="button" hidden>ログアウト</button>
@@ -49,7 +49,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #006b5a; outline-
 <button type="submit">確認</button>
 <button id="cancel" type="button">取り消す</button>
 </form>
-<section id="list" hidden aria-labelledby="list-title"><h2 id="list-title">やりとり一覧</h2><label><input type="checkbox" id="show-done"> 済も出す</label><table><thead><tr><th scope="col">番号</th><th scope="col">題名</th><th scope="col">担当</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table><button id="close-list" type="button">閉じる</button></section>
+<section id="list" hidden aria-labelledby="list-title"><h2 id="list-title">タスク</h2><label><input type="checkbox" id="show-done"> 済も出す</label><table><thead><tr><th scope="col">番号</th><th scope="col">題名</th><th scope="col">担当</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table><button id="close-list" type="button">閉じる</button></section>
 <p id="status" role="status">ログイン機能を読み込んでいます。ボタンが有効にならない場合はSafariで開き直してください。</p>
 </main><script type="module" src="./auth.js"></script></body>
 </html>
