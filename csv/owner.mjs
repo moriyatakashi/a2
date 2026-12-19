@@ -1,6 +1,7 @@
 import {ownerCall, importPlan, commitPlan, readCsvInput, loadTableRows, makeTable} from "./client.mjs?v=csv-table-1";
 import {submitWhenComplete} from "../tasks_view.js";
 import {keepState} from "../se/keep.js";
+import {PILOT_ID, pilotRoute, rowLink, historicalRow, mountPilot} from "./focus.mjs?v=csv-focus-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, onAuthStateChanged, signOut
@@ -31,6 +32,8 @@ function clearTablePreview() {
   el("table-preview").hidden = true;
   el("table-preview-status").textContent = "";
   el("table-preview-hint").hidden = true;
+  el("table-focus-controls").hidden = true;
+  el("table-focus-controls").replaceChildren();
   const scroll = el("table-preview-scroll");
   scroll.hidden = true;
   scroll.replaceChildren();
@@ -112,25 +115,54 @@ async function checkSession() {
 async function call(user, payload) {
   return ownerCall(await tokenFor(user), payload);
 }
-function showTable(table) {
+function showTable(table, route = null) {
   return run(async (user, current) => {
     clearTablePreview();
     el("table-preview").hidden = false;
-    el("table-preview-status").textContent = `${table.name} v${table.latestVersion} を読み込んでいます。`;
+    el("table-preview-status").textContent = `${table.name} を読み込んでいます。`;
     try {
-      const rows = await loadTableRows(table, payload => call(user, payload), current);
+      let actual = table, entries;
+      const old = route?.version !== undefined && route.version !== table.latestVersion;
+      if (old) {
+        const data = await call(user,{action:"csv-row",tableId:table.tableId,version:route.version,row:route.row});
+        ({table:actual,entries}=historicalRow(data,route));
+      } else {
+        const values = await loadTableRows(table, payload => call(user, payload), current);
+        entries = values.map((row,i)=>({number:i+1,values:row}));
+      }
       if (!current()) return;
-      const scroll = el("table-preview-scroll");
-      scroll.replaceChildren(makeTable(document, table, rows));
-      scroll.hidden = false;
-      el("table-preview-hint").hidden = false;
-      el("table-preview-status").textContent = `${rows.length} 行・${table.columns.length} 列`;
+      if (route?.row && !entries.some(entry=>entry.number===route.row)) throw Error("その行は見つかりません。");
+      const scroll = el("table-preview-scroll"), hint = el("table-preview-hint");
+      function draw(displayTable, rows, visible) {
+        if (!current()) return;
+        scroll.replaceChildren(...(visible ? [makeTable(document,displayTable,rows)] : []));
+        scroll.hidden = hint.hidden = !visible;
+      }
+      if(table.tableId === PILOT_ID) {
+        const focus = el("table-focus-controls");
+        focus.replaceChildren(mountPilot(document,{table:actual,entries,requestedRow:route?.row,
+          href:window.location.href,rerender:draw}));
+        focus.hidden = false;
+        el("table-preview-status").textContent = old
+          ? `${actual.name} v${actual.latestVersion} の参照行を表示中。最新版は表名をタップすると開けます。`
+          : `${actual.name} v${actual.latestVersion}`;
+      } else {
+        draw(actual,entries.map(x=>x.values),true);
+        el("table-preview-status").textContent = `${entries.length} 行・${actual.columns.length} 列`;
+      }
     } catch (error) {
       if (rejectedSession(error)) throw error;
       if (current()) el("table-preview-status").textContent =
         `表を表示できませんでした。 ${describe(error)}`;
     }
   });
+}
+function chooseTable(table) {
+  clearPlan();
+  el("name").value = table.name;
+  el("table-id").value = table.tableId;
+  el("version").value = "";
+  el("quote").value = "";
 }
 function renderCatalog(items) {
   clearTablePreview();
@@ -145,9 +177,13 @@ function renderCatalog(items) {
     button.disabled = busy;
     button.onclick = () => {
       if (busy) return;
-      clearPlan();
-      el("name").value = t.name; el("table-id").value = t.tableId; el("version").value = "";
-      el("quote").value = "";
+      chooseTable(t);
+      if (t.tableId === PILOT_ID) {
+        window.history.replaceState(null,"",rowLink(window.location.href,{}));
+      } else if (pilotRoute(window.location.href)) {
+        const url = new URL(window.location.href); url.search = ""; url.hash = "";
+        window.history.replaceState(null,"",url.href);
+      }
       return showTable(t);
     };
     item.append(button);
@@ -181,6 +217,11 @@ async function refresh() {
     el("workspace").hidden = false;
     say("本人用の一覧を開きました。");
   });
+  const route = pilotRoute(window.location.href);
+  if(route && active && auth.currentUser && !el("workspace").hidden) {
+    const chosen = tables.find(t=>t.tableId===route.tableId);
+    if(chosen){ chooseTable(chosen); await showTable(chosen, route); }
+  }
 }
 el("reload").onclick = refresh;
 el("file").addEventListener("change", () => { el("clear-file").hidden = !el("file").files.length; });
