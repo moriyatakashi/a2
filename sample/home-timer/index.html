@@ -46,17 +46,27 @@ let first=null,handle=null,ctx=null,activeTones=new Set(),lastBeep=-Infinity;
 function stamp(seconds){const mins=Math.floor(seconds/60),secs=seconds%60;return String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}
 function say(text,done=false){el('status').textContent=text;el('status').className=done?'status complete':'status'}
 async function unlock(){
- try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;if(!ctx)ctx=new Audio();if(ctx.state!=='running')await ctx.resume();return ctx.state==='running'}catch{return false}
+ try{if(window.navigator.audioSession)window.navigator.audioSession.type='playback'}catch{}
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;
+  if(!ctx||ctx.state==='closed')ctx=new Audio();
+  if(ctx.state!=='running'){
+   let deadline;
+   try{await Promise.race([ctx.resume(),new Promise(resolve=>{deadline=window.setTimeout(resolve,1400)})])}
+   finally{if(deadline!==undefined)window.clearTimeout(deadline)}
+  }
+  return ctx.state==='running';
+ }catch{return false}
 }
 function beep(){
  if(!ctx||ctx.state!=='running')return false;
- if(Date.now()-lastBeep<650)return true;
+ if(Date.now()-lastBeep<1000)return true;
  lastBeep=Date.now();
- [0,.19,.38].forEach((offset,i)=>{
+ [0,.31,.62].forEach((offset,i)=>{
   const osc=ctx.createOscillator(),gain=ctx.createGain(), at=ctx.currentTime+.015+offset;
   osc.frequency.value=i===2?960:740;
-  gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(.15,at+.012);gain.gain.exponentialRampToValueAtTime(.001,at+.13);
-  osc.connect(gain);gain.connect(ctx.destination);activeTones.add(osc);osc.onended=()=>activeTones.delete(osc);osc.start(at);osc.stop(at+.14);
+  gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(.24,at+.018);gain.gain.exponentialRampToValueAtTime(.001,at+.23);
+  osc.connect(gain);gain.connect(ctx.destination);activeTones.add(osc);osc.onended=()=>activeTones.delete(osc);osc.start(at);osc.stop(at+.25);
  });return true;
 }
 function render(){
@@ -84,7 +94,7 @@ for(const t of sets)el('start'+t.minutes).onclick=()=>{
  void unlock().then(ok=>{if(!ok&&t.end===end&&!t.done)say('計測中です。通知音を使うには「音を試す」を押してください。')});
  if(handle===null)handle=setInterval(render,200);render();
 };
-el('checkSound').onclick=async()=>{if(await unlock()&&beep())say('通知音を再生しました。');else say('このブラウザでは音を再生できませんでした。')};
+el('checkSound').onclick=async()=>{if(await unlock()&&beep())say('通知音を再生しました。');else say('音を再生できませんでした。Safariを開いたまま、もう一度お試しください。')};
 el('reset').onclick=()=>{
  clearInterval(handle);handle=null;first=null;
  for(const osc of activeTones){try{osc.stop()}catch{}}activeTones.clear();lastBeep=-Infinity;
