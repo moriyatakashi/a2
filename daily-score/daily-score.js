@@ -22,7 +22,12 @@ const pointsButtons=[...document.querySelectorAll("[data-points]")];
 const localDay=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
 E("day").value=localDay;E("month").value=localDay.slice(0,7);
 let score=null,pending=null,busy=false,challenge=null,epoch=0;
-const pvalue=[75,80,85,90,95];
+const customPoints=E("custom-points");
+function customScore(text){
+  const value=text.trim();
+  if(value==="")return null;
+  return /^[0-9]{1,3}$/.test(value)&&Number(value)<=120?Number(value):NaN;
+}
 const writerName={owner:"本人",koma:"こま（代理）",suma:"すま（代理）"};
 const categoryName={private:"プライベート",work:"仕事",other:"その他"};
 const endpoint="https://asia-northeast2-sawa-roreki.cloudfunctions.net/sawa-owner-csv";
@@ -86,6 +91,8 @@ function controls(){
   E("logout").hidden=!signed&&!legacy.currentUser;E("logout").disabled=busy;
   E("retry").hidden=!pending;E("retry").disabled=busy;
   E("discard").hidden=!pending;E("discard").disabled=busy;E("save").disabled=busy||!!pending;
+  customPoints.disabled=busy||!!pending;
+  for(const b of pointsButtons)b.disabled=busy||!!pending;
 }
 E("login").onclick=async()=>{
   if(busy)return;busy=true;controls();
@@ -112,6 +119,7 @@ E("legacy-login").onclick=async()=>{
 };
 E("logout").onclick=async()=>{
   busy=true;epoch++;pending=null;challenge=null;E("note").value="";E("code").value="";
+  score=null;customPoints.value="";customPoints.setCustomValidity("");renderScores();
   E("result").textContent="";E("records").replaceChildren();E("content").hidden=true;E("history").hidden=true;controls();
   try{await Promise.all([signOut(fresh),signOut(legacy)]);}finally{busy=false;controls();}
 };
@@ -132,9 +140,19 @@ async function show(){
     E("content").hidden=false;E("history").hidden=false;E("status").textContent="";
   }catch(e){if(gen===epoch)E("status").textContent=linkText(e);}
 }
-for(const b of pointsButtons)b.onclick=()=>{
-  const p=Number(b.dataset.points);score=score===p?null:p;
+function renderScores(){
   for(const k of pointsButtons)k.setAttribute("aria-pressed",String(Number(k.dataset.points)===score));
+}
+customPoints.oninput=()=>{
+  score=null;
+  renderScores();
+  customPoints.setCustomValidity("");
+};
+for(const b of pointsButtons)b.onclick=()=>{
+  if(busy||pending)return;
+  const p=Number(b.dataset.points);score=score===p?null:p;
+  customPoints.value="";customPoints.setCustomValidity("");
+  renderScores();
   if(score!==null&&score!==85)E("details").open=true;
 };
 async function perform(){
@@ -148,7 +166,7 @@ async function perform(){
     if(p.oldNeeded&&!p.oldDone){await writeOld(p);p.oldDone=true;}
     E("result").textContent="新：保存済み ／ 旧："+(p.oldNeeded?"保存済み":"対象外");
     pending=null;
-    E("note").value="";E("category").value="";score=null;pointsButtons.forEach(b=>b.setAttribute("aria-pressed","false"));
+    E("note").value="";E("category").value="";score=null;customPoints.value="";customPoints.setCustomValidity("");renderScores();
     E("month").value=p.record.date.slice(0,7);await show();
   }catch(e){
     E("result").textContent=(p.newDone?"新：保存済み ／ 旧：未確認。":"新：未確認 ／ 旧：書き込みなし。")+linkText(e);
@@ -156,8 +174,13 @@ async function perform(){
 }
 E("form").onsubmit=async e=>{
   e.preventDefault();if(busy||pending)return;
-  const day=E("day").value, who=E("writer").value, note=E("note").value.trim(),points=score;
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||(!pvalue.includes(points)&&!note))return;
+  const day=E("day").value, who=E("writer").value, note=E("note").value.trim();
+  const typed=customScore(customPoints.value),points=typed===null?score:typed;
+  if(Number.isNaN(points)){
+    customPoints.setCustomValidity("0〜120の整数を入力してください。");
+    customPoints.reportValidity();return;
+  }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||(points===null&&!note))return;
   busy=true;controls();try{
     const oldNeeded=who==="owner"&&points!==null;
     const list=await records(day.slice(0,7)), current=list.find(r=>r.date===day);
