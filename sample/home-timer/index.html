@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>a2｜帰宅スタートのモック</title>
+<style>
+:root{color-scheme:light;--paper:#f1f0e6;--ink:#1c3a34;--line:#a4b1a4;--card:#fbfaf3;--soft:#dce7d8}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 system-ui,-apple-system,sans-serif}
+main{width:min(100% - 36px,460px);margin:32px auto 44px;border-top:6px solid;padding-top:12px}
+header{display:flex;justify-content:space-between;align-items:center;padding:0 0 15px;border-bottom:1px solid var(--line)}
+.mark{font:32px Georgia,serif;letter-spacing:-.07em}.tag{font-size:.75rem;padding:2px 9px;border:1px solid var(--line);border-radius:20px}
+h1{font-size:2rem;letter-spacing:-.06em;line-height:1.14;margin:23px 0 5px}
+p{margin:0}.sub{font-size:.88rem;color:#425c51;margin-bottom:19px}.metrics{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 16px}
+.metric{padding:13px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}.metric+.metric{border-top:1px solid var(--line)}
+.metric div{font-size:.94rem}.reading{font-variant-numeric:tabular-nums;font-size:1.75rem;line-height:1.2;font-weight:630;letter-spacing:-.03em}
+button{font:inherit;font-weight:650;min-height:48px;border-radius:9px;cursor:pointer;color:inherit;border:1px solid var(--line);background:var(--card);padding:8px 12px}
+button:focus-visible{outline:3px solid #297d69;outline-offset:3px}button[hidden]{display:none}button.primary{min-height:58px;width:100%;margin-top:18px;background:var(--ink);color:#fff;border:0;font-size:1.1rem}
+button:disabled{opacity:.65;cursor:default}.actions{display:flex;gap:10px;margin-top:12px}.actions button{flex:1;font-size:.86rem}
+.status{min-height:2.8em;margin:12px 0 0;font-size:.86rem;color:#40584f}.status.complete{padding:8px 10px;background:var(--soft);border-radius:7px;color:var(--ink)}
+.foot{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:.78rem;color:#40584f}
+</style>
+</head>
+<body>
+<main>
+<header><span class="mark">a2</span><span class="tag">操作モック</span></header>
+<h1>帰宅タイマー</h1>
+<p class="sub">15分の合図と、帰宅からの経過時間。</p>
+<div class="metrics">
+ <div class="metric"><div>15分タイマー</div><span class="reading" id="left">15:00</span></div>
+ <div class="metric"><div>ストップウォッチ</div><span class="reading" id="elapsed">00:00</span></div>
+</div>
+<button class="primary" id="start" type="button">帰宅スタート</button>
+<div class="actions"><button id="advance" type="button" hidden>15分後を試す</button><button id="reset" type="button" hidden>やり直す</button></div>
+<p id="status" role="status" class="status"></p>
+<p class="foot">モックなので、実際のアラームは鳴りません。</p>
+</main>
+<script>
+const el=id=>document.getElementById(id), duration=900;
+let start=null,extra=0,handle=null,complete=false;
+function stamp(seconds){const mins=Math.floor(seconds/60),secs=seconds%60;return String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}
+function say(text,done=false){el('status').textContent=text;el('status').className=done?'status complete':'status'}
+function render(){
+ const t=start===null?0:Math.max(0, Math.floor((Date.now()-start)/1000)+extra);
+ el('left').textContent=stamp(Math.max(0,duration-t));
+ el('elapsed').textContent=stamp(t);
+ if(start!==null&&t>=duration&&!complete){complete=true;el('advance').hidden=true;say('15分経過。ここでiPhoneの時計が鳴る想定です。',true)}
+}
+el('start').onclick=()=>{
+ if(start!==null)return;
+ start=Date.now();el('start').disabled=true;el('start').textContent='計測中';
+ el('advance').hidden=false;el('reset').hidden=false;say('タイマーとストップウォッチを開始しました（モック）。');render();handle=setInterval(render,200)
+};
+el('advance').onclick=()=>{if(start===null||complete)return;extra=Math.max(0,duration-Math.floor((Date.now()-start)/1000));render()};
+el('reset').onclick=()=>{clearInterval(handle);start=null;extra=0;complete=false;el('start').disabled=false;el('start').textContent='帰宅スタート';el('advance').hidden=true;el('reset').hidden=true;say('');render()};
+</script>
+</body>
+</html>
