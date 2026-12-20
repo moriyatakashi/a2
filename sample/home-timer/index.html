@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>a2｜帰宅スタートのモック</title>
+<title>a2｜帰宅タイマー</title>
 <style>
 :root{color-scheme:light;--paper:#f1f0e6;--ink:#1c3a34;--line:#a4b1a4;--card:#fbfaf3;--soft:#dce7d8}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 system-ui,-apple-system,sans-serif}
@@ -17,43 +17,81 @@ p{margin:0}.sub{font-size:.88rem;color:#425c51;margin-bottom:19px}.metrics{borde
 .metric div{font-size:.94rem}.reading{font-variant-numeric:tabular-nums;font-size:1.75rem;line-height:1.2;font-weight:630;letter-spacing:-.03em}
 button{font:inherit;font-weight:650;min-height:48px;border-radius:9px;cursor:pointer;color:inherit;border:1px solid var(--line);background:var(--card);padding:8px 12px}
 button:focus-visible{outline:3px solid #297d69;outline-offset:3px}button[hidden]{display:none}button.primary{min-height:58px;width:100%;margin-top:18px;background:var(--ink);color:#fff;border:0;font-size:1.1rem}
-button:disabled{opacity:.65;cursor:default}.actions{display:flex;gap:10px;margin-top:12px}.actions button{flex:1;font-size:.86rem}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choices .primary{margin-top:14px}.metric.done .reading{color:#8b492b}button:disabled{opacity:.65;cursor:default}.actions{display:flex;gap:10px;margin-top:12px}.actions button{flex:1;font-size:.86rem}
 .status{min-height:2.8em;margin:12px 0 0;font-size:.86rem;color:#40584f}.status.complete{padding:8px 10px;background:var(--soft);border-radius:7px;color:var(--ink)}
 .foot{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:.78rem;color:#40584f}
 </style>
 </head>
 <body>
 <main>
-<header><span class="mark">a2</span><span class="tag">操作モック</span></header>
+<header><span class="mark">a2</span><span class="tag">Safari用</span></header>
 <h1>帰宅タイマー</h1>
-<p class="sub">15分の合図と、帰宅からの経過時間。</p>
 <div class="metrics">
- <div class="metric"><div>15分タイマー</div><span class="reading" id="left">15:00</span></div>
+ <div class="metric" id="row5"><div>5分タイマー</div><span class="reading" id="left5">05:00</span></div>
+ <div class="metric" id="row15"><div>15分タイマー</div><span class="reading" id="left15">15:00</span></div>
  <div class="metric"><div>ストップウォッチ</div><span class="reading" id="elapsed">00:00</span></div>
 </div>
-<button class="primary" id="start" type="button">帰宅スタート</button>
-<div class="actions"><button id="advance" type="button" hidden>15分後を試す</button><button id="reset" type="button" hidden>やり直す</button></div>
+<div class="choices">
+ <button class="primary" id="start5" type="button">5分で開始</button>
+ <button class="primary" id="start15" type="button">15分で開始</button>
+</div>
+<div class="actions"><button id="checkSound" type="button">音を試す</button><button id="reset" type="button" hidden>やり直す</button></div>
 <p id="status" role="status" class="status"></p>
-<p class="foot">モックなので、実際のアラームは鳴りません。</p>
+<p class="foot">Safariでこのページを開いている間に鳴ります。画面ロック中や別アプリでは鳴らないことがあります。</p>
 </main>
 <script>
-const el=id=>document.getElementById(id), duration=900;
-let start=null,extra=0,handle=null,complete=false;
+const el=id=>document.getElementById(id);
+const sets=[5,15].map(minutes=>({minutes,end:null,done:false}));
+let first=null,handle=null,ctx=null,activeTones=new Set(),lastBeep=-Infinity;
 function stamp(seconds){const mins=Math.floor(seconds/60),secs=seconds%60;return String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}
 function say(text,done=false){el('status').textContent=text;el('status').className=done?'status complete':'status'}
-function render(){
- const t=start===null?0:Math.max(0, Math.floor((Date.now()-start)/1000)+extra);
- el('left').textContent=stamp(Math.max(0,duration-t));
- el('elapsed').textContent=stamp(t);
- if(start!==null&&t>=duration&&!complete){complete=true;el('advance').hidden=true;say('15分経過。ここでiPhoneの時計が鳴る想定です。',true)}
+async function unlock(){
+ try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;if(!ctx)ctx=new Audio();if(ctx.state!=='running')await ctx.resume();return ctx.state==='running'}catch{return false}
 }
-el('start').onclick=()=>{
- if(start!==null)return;
- start=Date.now();el('start').disabled=true;el('start').textContent='計測中';
- el('advance').hidden=false;el('reset').hidden=false;say('タイマーとストップウォッチを開始しました（モック）。');render();handle=setInterval(render,200)
+function beep(){
+ if(!ctx||ctx.state!=='running')return false;
+ if(Date.now()-lastBeep<650)return true;
+ lastBeep=Date.now();
+ [0,.19,.38].forEach((offset,i)=>{
+  const osc=ctx.createOscillator(),gain=ctx.createGain(), at=ctx.currentTime+.015+offset;
+  osc.frequency.value=i===2?960:740;
+  gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(.15,at+.012);gain.gain.exponentialRampToValueAtTime(.001,at+.13);
+  osc.connect(gain);gain.connect(ctx.destination);activeTones.add(osc);osc.onended=()=>activeTones.delete(osc);osc.start(at);osc.stop(at+.14);
+ });return true;
+}
+function render(){
+ const now=Date.now(), ended=[];
+ for(const t of sets){
+  const remaining=t.end===null?t.minutes*60:Math.max(0,Math.ceil((t.end-now)/1000));
+  el('left'+t.minutes).textContent=stamp(remaining);
+  if(t.end!==null&&remaining===0&&!t.done){
+   t.done=true;el('row'+t.minutes).classList.add('done');el('start'+t.minutes).disabled=false;
+   el('start'+t.minutes).textContent=t.minutes+'分でもう一度';ended.push(t.minutes+'分');
+  }
+ }
+ if(first!==null)el('elapsed').textContent=stamp(Math.max(0,Math.floor((now-first)/1000)));
+ if(ended.length){
+  const audible=!document.hidden&&beep();
+  say(ended.join('・')+' 経過'+(audible?'':'（通知音は再生していません）'),true)
+ }
+}
+for(const t of sets)el('start'+t.minutes).onclick=()=>{
+ if(t.end!==null&&!t.done)return;
+ const now=Date.now();if(first===null)first=now;
+ const end=now+t.minutes*60000;t.end=end;t.done=false;
+ el('row'+t.minutes).classList.remove('done');el('start'+t.minutes).disabled=true;el('start'+t.minutes).textContent=t.minutes+' 計測中';
+ el('reset').hidden=false;say(t.minutes+'分タイマーを開始しました。');
+ void unlock().then(ok=>{if(!ok&&t.end===end&&!t.done)say('計測中です。通知音を使うには「音を試す」を押してください。')});
+ if(handle===null)handle=setInterval(render,200);render();
 };
-el('advance').onclick=()=>{if(start===null||complete)return;extra=Math.max(0,duration-Math.floor((Date.now()-start)/1000));render()};
-el('reset').onclick=()=>{clearInterval(handle);start=null;extra=0;complete=false;el('start').disabled=false;el('start').textContent='帰宅スタート';el('advance').hidden=true;el('reset').hidden=true;say('');render()};
+el('checkSound').onclick=async()=>{if(await unlock()&&beep())say('通知音を再生しました。');else say('このブラウザでは音を再生できませんでした。')};
+el('reset').onclick=()=>{
+ clearInterval(handle);handle=null;first=null;
+ for(const osc of activeTones){try{osc.stop()}catch{}}activeTones.clear();lastBeep=-Infinity;
+ for(const t of sets){t.done=false;t.end=null;el('row'+t.minutes).classList.remove('done');el('start'+t.minutes).disabled=false;el('start'+t.minutes).textContent=t.minutes+'分で開始'}
+ el('elapsed').textContent='00:00';el('reset').hidden=true;say('');render()
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 </script>
 </body>
 </html>
