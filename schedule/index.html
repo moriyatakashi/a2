@@ -1,0 +1,21 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'unsafe-inline'; frame-src https://sawa-roreki.firebaseapp.com https://accounts.google.com; connect-src https://asia-northeast2-sawa-roreki.cloudfunctions.net/sawa-owner-csv https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://sawa-roreki.firebaseapp.com; base-uri 'none'; form-action 'none'">
+<title>スケジュール</title>
+<style>
+:root{--bg:#f1f0e7;--ink:#1e3935;--rule:#a3afa6;--accent:#dde8d9}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
+main{width:min(100% - 36px,520px);margin:32px auto;border-top:7px solid;padding:14px 0 32px}h1,h2,p{margin:0}small{font-size:.8rem}h1{font-size:1.95rem;margin:2px 0 18px}h2{font-size:1.05rem;margin-bottom:8px}
+section{border-top:1px solid var(--rule);padding:13px 0}details{padding:0 4px}summary{min-height:44px;padding:9px 0;font-weight:650;cursor:pointer}details.template{background:#faf8ef;border:1px solid var(--rule);border-radius:8px;padding:0 10px}
+.month{border-top:1px solid var(--rule)}.date{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;min-height:44px;border-top:1px solid #d1d9ce;padding:5px 2px;cursor:pointer}.date input{width:19px;height:19px;accent-color:var(--ink)}.date:has(:checked){background:var(--accent)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;padding:10px 0}button{font:inherit;color:inherit;min-height:44px;border:1px solid var(--ink);border-radius:5px;background:#faf8ef;padding:4px 10px}button:disabled{opacity:.5}#queue p{font-size:.9rem;padding:9px 0;border-bottom:1px solid var(--rule)}p{font-size:.91rem}
+[hidden]{display:none!important}a{color:inherit}#code{max-width:10rem;font:inherit;min-height:44px}#status{margin-top:.35rem}#mfa{margin-top:.5rem}</style></head><body><main><header><a href="../">トップ</a><h1>スケジュール</h1></header>
+<section aria-label="ログイン">
+<button type="button" id="login">Googleと6桁でログイン</button> <button type="button" id="logout" hidden>ログアウト</button>
+<form id="mfa" hidden><label for="code">認証アプリの6桁</label> <input id="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button type="submit">確認</button></form>
+<p role="status" id="status"></p></section>
+<div id="content" hidden><section><h2>依頼の元ネタ</h2>
+<details class="template" open><summary>沢と瀬の控えを残す（K-13）</summary>
+<p><code>backup-check</code> ｜ できた控えを確認する</p>
+<div id="candidates"></div>
+<div class="controls"><button type="button" id="koma" disabled>こまに頼む</button><button type="button" id="suma" disabled>すまに頼む</button></div>
+</details></section><section><h2 id="count">依頼 0件</h2><div id="queue"><p>まだ依頼はありません。</p></div></section></div>
+</main><script type="module" src="./schedule.js"></script></body></html>
