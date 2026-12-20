@@ -1,4 +1,4 @@
-import {submitWhenComplete, bindTable, ENDPOINT, parseTasks, rowsFor, detailsFor} from "../tasks_view.js?v=task-buttons-1";
+import {submitWhenComplete, bindTable, ENDPOINT, parseTasks, rowsFor, detailsFor} from "../tasks_view.js?v=k13-material-1";
 import {keepState} from "../se/keep.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,

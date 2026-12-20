@@ -65,6 +65,7 @@ const numberOrder = new Intl.Collator("ja", {numeric: true});
 
 // Details arrive as an optional "detail" field of each task (沢 owner_view).
 // Malformed details are ignored; the task page can still show its saved fields.
+const taskMaterials = new Map([["K-13", {label: "控えの手順を見る", path: "./csv/?table=bkp13"}]]);
 const detailFields = [["goal", "目指すこと"], ["now", "いま"], ["next", "次"]];
 let tableSerial = 0;
 
@@ -76,7 +77,7 @@ function readDetail(value) {
   return detailFields.map(([key, label]) => [label, value[key].trim()]);
 }
 
-function mountDetail(numberCell, taskId, detail, row, fragment, panelId) {
+function mountDetail(numberCell, taskId, detail, row, fragment, panelId, material) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "task-number";
@@ -104,6 +105,13 @@ function mountDetail(numberCell, taskId, detail, row, fragment, panelId) {
     fields.append(description);
   }
   cell.append(fields);
+  if (material) {
+    const link = document.createElement("a");
+    link.className = "task-material";
+    link.href = new URL(material.path, import.meta.url).href;
+    link.textContent = material.label;
+    cell.append(link);
+  }
   panel.append(cell);
   fragment.append(panel);
   button.addEventListener("click", () => {
@@ -131,7 +139,7 @@ export function bindTable(body, toggle) {
       const detail = readDetail(detailsById.get(values[0])) ?? (showSavedFields
         ? [["題名", values[1]], ["担当", values[2]], ["状態", values[3]]]
         : null);
-      if (detail) mountDetail(tr.children[0], values[0], detail, tr, fragment, "task-detail-" + tableId + "-" + (++rowIndex));
+      if (detail) mountDetail(tr.children[0], values[0], detail, tr, fragment, "task-detail-" + tableId + "-" + (++rowIndex), showSavedFields ? taskMaterials.get(values[0]) : null);
       else fragment.append(tr);
     }
     body.replaceChildren(fragment);

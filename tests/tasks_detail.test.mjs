@@ -80,3 +80,22 @@ test('details sent by 沢 inside each task reach the table', async () => {
   const {body} = mount([{...row("K-1"), detail}], detailsFor(parseTasks({tasks: [{...row("K-1"), detail}]})));
   assert.equal(body.children.length, 2);
 });
+
+test('only the owner K-13 detail shows the direct link to bkp13', () => {
+  const {body, table} = mount([], null);
+  table.show(rowsFor(parseTasks({tasks: [row("K-13"), row("K-14"), row("K-13-1")]})),
+    {showSaved: true});
+  const panels = body.children.filter(r => r.className === "task-detail");
+  assert.deepEqual(panels.map(p => p.children[0].children.filter(x => x.tag === "a").length), [1, 0, 0]);
+  assert.equal(panels[0].hidden, true);
+  body.children[0].children[0].children[0].listeners.click();
+  assert.equal(panels[0].hidden, false);
+  const link = panels[0].children[0].children[1];
+  assert.equal(link.textContent, "控えの手順を見る");
+  assert.equal(link.href, new URL("../csv/?table=bkp13", import.meta.url).href);
+});
+
+test('sample rows without owner context do not get the material link', () => {
+  const {body} = mount([row("K-13")], new Map([["K-13", detail]]));
+  assert.equal(body.children[1].children[0].children.some(x => x.tag === "a"), false);
+});
