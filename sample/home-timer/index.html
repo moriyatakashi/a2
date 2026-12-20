@@ -78,13 +78,21 @@ async function unlock(){
  try{if(window.navigator.audioSession)window.navigator.audioSession.type='playback'}catch{}
  try{
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;
+  // iOS WebKit can leave an existing context stranded after interruption.
+  // Replace it synchronously while this button tap still permits audio.
+  if(ctx?.state==='interrupted'){
+   stopTones();
+   const stranded=ctx;ctx=null;
+   try{void stranded.close().catch(()=>{})}catch{}
+  }
   if(!ctx||ctx.state==='closed')ctx=new Audio();
-  if(ctx.state!=='running'){
+  const audio=ctx;
+  if(audio.state!=='running'){
    let deadline;
-   try{await Promise.race([ctx.resume(),new Promise(resolve=>{deadline=window.setTimeout(resolve,1400)})])}
+   try{await Promise.race([audio.resume(),new Promise(resolve=>{deadline=window.setTimeout(resolve,1400)})])}
    finally{if(deadline!==undefined)window.clearTimeout(deadline)}
   }
-  return ctx.state==='running';
+  return ctx===audio&&audio.state==='running';
  }catch{return false}
 }
 function beep(){
@@ -207,7 +215,7 @@ for(const t of sets)el('start'+t.minutes).onclick=async()=>{
  }catch(e){unavailable(e);say('開始を確認できません。共有状態を読み直します。')}
  finally{pending=false;controls();void refresh()}
 };
-el('checkSound').onclick=async()=>{if(await unlock()&&beep())say('通知音を再生しました。');else say('音を再生できませんでした。')};
+el('checkSound').onclick=async()=>{if(await unlock()&&beep())say('通知音を再生しました。');else say('音を再生できませんでした。Safariでこの画面を開いたまま、もう一度お試しください。')};
 el('reset').onclick=async()=>{
  if(linking||pending)return;
  if(!synced){clearLocal();return}
