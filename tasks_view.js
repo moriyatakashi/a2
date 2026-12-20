@@ -65,7 +65,10 @@ const numberOrder = new Intl.Collator("ja", {numeric: true});
 
 // Details arrive as an optional "detail" field of each task (沢 owner_view).
 // Malformed details are ignored; the task page can still show its saved fields.
-const taskMaterials = new Map([["K-13", {label: "控えの手順を見る", path: "./csv/?table=bkp13"}]]);
+const taskMaterials = new Map([
+  ["K-13", {label: "控えの手順を見る", path: "./csv/?table=bkp13"}],
+  ["K-3", {label: "移行の確認", path: "./tasks/k3/"}],
+]);
 const detailFields = [["goal", "目指すこと"], ["now", "いま"], ["next", "次"]];
 let tableSerial = 0;
 
