@@ -34,7 +34,7 @@ async function newApi(p){
   return req(endpoint,token,{method:"POST",body:JSON.stringify(p)});
 }
 let busy=false, challenge=null, signed=false, refreshNeeded=false, generation=0, dataset=null, picked=null;
-const names={koma:"こま",suma:"すま"};
+const names={koma:"こま",suma:"すま",either:"どちらでも"};
 const time=new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
 function part(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
 function message(e){
@@ -54,6 +54,7 @@ function display(){
  const records=new Map(dataset.requests.map(r=>[r.date,r]));
  const groups=new Map();
  for(const c of dataset.candidates){
+  if(!c.available)continue;
   const month=c.date.slice(0,7);
   if(!groups.has(month)){const d=part("details");d.className="month";d.open=groups.size===0;d.append(part("summary",month.slice(0,4)+"年"+Number(month.slice(5))+"月"));groups.set(month,d);cand.append(d)}
   const label=part("label");label.className="date";
@@ -69,7 +70,7 @@ function display(){
   const when=new Date(r.requestedAt);
   const moment=Number.isFinite(when.getTime())?" ｜ 記録 "+time.format(when):"";
   queue.append(part("p",r.date+" 第"+(c?.round??"")+"回 ｜ "+(names[r.assignee]??"")+
-       "・未受取"+moment+"。チャットで「backup-check の "+r.date+" を見て」"));
+       "・未受取"+moment+"。"+(r.assignee==="either"?"どちらか一人にチャットで":"チャットで")+"「backup-check の "+r.date+" を見て」"));
  }
  controls();
 }
