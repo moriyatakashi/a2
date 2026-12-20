@@ -20,6 +20,9 @@ button:focus-visible{outline:3px solid #297d69;outline-offset:3px}button[hidden]
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choices .primary{margin-top:14px}.metric.done .reading{color:#8b492b}button:disabled{opacity:.65;cursor:default}.actions{display:flex;gap:10px;margin-top:12px}.actions button{flex:1;font-size:.86rem}
 .status{min-height:2.8em;margin:12px 0 0;font-size:.86rem;color:#40584f}.status.complete{padding:8px 10px;background:var(--soft);border-radius:7px;color:var(--ink)}
 .foot{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:.78rem;color:#40584f}
+.sync{border-top:1px solid var(--line);padding-top:10px}.sync button,.sync p{font-size:.86rem}.sync p{margin-top:6px;color:#40584f}
+.sync input{font:inherit;width:6em;padding:6px;margin:8px 4px;border:1px solid var(--line);border-radius:5px}.sync form{margin-top:8px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -37,14 +40,40 @@ button:focus-visible{outline:3px solid #297d69;outline-offset:3px}button[hidden]
 </div>
 <div class="actions"><button id="checkSound" type="button">音を試す</button><button id="reset" type="button" hidden>やり直す</button></div>
 <p id="status" role="status" class="status"></p>
+<section aria-label="PC連動" class="sync">
+ <button id="connect" type="button">PC連動を使う</button>
+ <button id="disconnect" type="button" hidden>PC連動をやめる</button>
+ <form id="challenge" hidden><label for="code">認証アプリの6桁</label>
+  <input id="code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}">
+  <button type="submit">確認</button>
+ </form>
+ <p id="syncStatus" role="status">この端末のみ</p>
+</section>
 <p class="foot">Safariでこのページを開いている間に鳴ります。画面ロック中や別アプリでは鳴らないことがあります。</p>
 </main>
-<script>
+ <script type="module">
+
 const el=id=>document.getElementById(id);
-const sets=[5,15].map(minutes=>({minutes,end:null,done:false}));
+const sets=[5,15].map(minutes=>({minutes,end:null,done:false,runId:null,own:false}));
 let first=null,handle=null,ctx=null,activeTones=new Set(),lastBeep=-Infinity;
+let api=null, synced=false, linking=false, pending=false, reading=false, challenge=null;
+let revision=-1, offset=0, owned=new Set(), lastReadOk=false;
+const authModule=import('./sync.mjs?v=1').then(async m=>{await m.ready;api=m;return m}).catch(()=>null);
 function stamp(seconds){const mins=Math.floor(seconds/60),secs=seconds%60;return String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}
 function say(text,done=false){el('status').textContent=text;el('status').className=done?'status complete':'status'}
+function syncStatus(text){el('syncStatus').textContent=text}
+function nowMs(){return Date.now()+(synced?offset:0)}
+function controls(){
+ for(const t of sets){
+  const active=t.end!==null&&!t.done;
+  el('start'+t.minutes).disabled=linking||pending||active;
+  el('start'+t.minutes).textContent=active?t.minutes+'分 計測中':t.done?t.minutes+'分でもう一度':t.minutes+'分で開始';
+  el('row'+t.minutes).classList.toggle('done',t.done);
+ }
+ el('reset').hidden=first===null;el('reset').disabled=pending||linking;
+ el('connect').hidden=synced;el('connect').disabled=linking;
+ el('disconnect').hidden=!synced;el('disconnect').disabled=pending||linking;
+}
 async function unlock(){
  try{if(window.navigator.audioSession)window.navigator.audioSession.type='playback'}catch{}
  try{
@@ -69,39 +98,130 @@ function beep(){
   osc.connect(gain);gain.connect(ctx.destination);activeTones.add(osc);osc.onended=()=>activeTones.delete(osc);osc.start(at);osc.stop(at+.25);
  });return true;
 }
+
 function render(){
- const now=Date.now(), ended=[];
+ const now=nowMs(), ended=[];
  for(const t of sets){
   const remaining=t.end===null?t.minutes*60:Math.max(0,Math.ceil((t.end-now)/1000));
   el('left'+t.minutes).textContent=stamp(remaining);
   if(t.end!==null&&remaining===0&&!t.done){
-   t.done=true;el('row'+t.minutes).classList.add('done');el('start'+t.minutes).disabled=false;
-   el('start'+t.minutes).textContent=t.minutes+'分でもう一度';ended.push(t.minutes+'分');
+   t.done=true;
+   ended.push(t);
   }
  }
- if(first!==null)el('elapsed').textContent=stamp(Math.max(0,Math.floor((now-first)/1000)));
+ el('elapsed').textContent=first===null?'00:00':stamp(Math.max(0,Math.floor((now-first)/1000)));
  if(ended.length){
-  const audible=!document.hidden&&beep();
-  say(ended.join('・')+' 経過'+(audible?'':'（通知音は再生していません）'),true)
+  const audible=ended.some(t=>t.own&&now-t.end<2500)&&!document.hidden&&beep();
+  say(ended.map(t=>t.minutes+'分').join('・')+' 経過'+(audible?'':'（この画面では無音）'),true);
+  controls();
  }
 }
-for(const t of sets)el('start'+t.minutes).onclick=()=>{
- if(t.end!==null&&!t.done)return;
- const now=Date.now();if(first===null)first=now;
- const end=now+t.minutes*60000;t.end=end;t.done=false;
- el('row'+t.minutes).classList.remove('done');el('start'+t.minutes).disabled=true;el('start'+t.minutes).textContent=t.minutes+' 計測中';
- el('reset').hidden=false;say(t.minutes+'分タイマーを開始しました。');
- void unlock().then(ok=>{if(!ok&&t.end===end&&!t.done)say('計測中です。通知音を使うには「音を試す」を押してください。')});
- if(handle===null)handle=setInterval(render,200);render();
+function startRender(){if(handle===null)handle=setInterval(render,200)}
+function stopTones(){for(const o of activeTones){try{o.stop()}catch{}}activeTones.clear();lastBeep=-Infinity}
+function clearLocal(){
+ clearInterval(handle);handle=null;first=null;stopTones();
+ for(const t of sets){t.end=null;t.done=false;t.runId=null;t.own=false}
+ owned.clear();say('');render();controls();
+}
+function accept(packet){
+ const {body:b,midpoint}=packet;
+ if(!b||!Number.isSafeInteger(b.revision)||b.revision<0||!Number.isSafeInteger(b.serverMs)
+ ||!b.timers||typeof b.timers!=='object'||Array.isArray(b.timers)
+ ||(b.firstMs!==null&&(!Number.isSafeInteger(b.firstMs)||b.firstMs<=0))
+ ||(b.firstMs===null)!==(Object.keys(b.timers).length===0))throw Error('bad_sync');
+ for(const [key,t] of Object.entries(b.timers)){
+  if(!['5','15'].includes(key)||!t||!Number.isSafeInteger(t.startedMs)||t.startedMs<b.firstMs
+  ||typeof t.runId!=='string'||!/^[a-f0-9]{32}$/.test(t.runId))throw Error('bad_sync');
+ }
+ if(b.revision<revision)return;
+ revision=b.revision;offset=b.serverMs-midpoint;first=b.firstMs;
+ for(const t of sets){
+  const incoming=b.timers[t.minutes];
+  if(!incoming){t.end=null;t.runId=null;t.done=false;t.own=false;continue}
+  if(t.runId!==incoming.runId){
+   t.runId=incoming.runId;t.end=incoming.startedMs+t.minutes*60000;
+   t.own=owned.has(t.runId);t.done=t.end<=nowMs()&&!t.own;
+  }
+ }
+ for(const runId of owned)if(!sets.some(t=>t.runId===runId))owned.delete(runId);
+ lastReadOk=true;syncStatus('PC連動中');startRender();render();controls();
+}
+function unavailable(e){
+ lastReadOk=false;
+ syncStatus(e?.message==='login_required'?'連動をやめ、ログインし直してください。':'同期できません。表示は最後に確認できた時刻です。');
+}
+async function refresh(){
+ if(!synced||reading||pending||document.hidden)return;
+ reading=true;
+ try {const p=await api.request({action:'home-timer-read'});if(synced&&!pending)accept(p)}
+ catch(e){if(synced&&!pending)unavailable(e)}
+ finally{reading=false}
+}
+async function connected(){
+ const p=await api.request({action:'home-timer-read'});
+ synced=true;revision=-1;
+ try {accept(p)}
+ catch(e){synced=false;throw e}
+}
+el('connect').onclick=async()=>{
+ if(linking||synced)return;
+ if(sets.some(t=>t.end!==null&&!t.done)){syncStatus('この端末の計測中は連動に切り替えられません。');return}
+ if(!api){void authModule;syncStatus('PC連動を読み込めませんでした。ページを開き直してください。');return}
+ linking=true;controls();
+ try{
+  challenge=await api.connect();
+  if(challenge){el('challenge').hidden=false;el('code').focus();syncStatus('認証アプリの6桁を入力してください。');return}
+  await connected();
+ }catch(e){if(e?.message==='login_required')await api.disconnect().catch(()=>{});syncStatus('連動を開始できませんでした。もう一度お試しください。')}
+ finally{linking=false;controls()}
 };
-el('checkSound').onclick=async()=>{if(await unlock()&&beep())say('通知音を再生しました。');else say('音を再生できませんでした。Safariを開いたまま、もう一度お試しください。')};
-el('reset').onclick=()=>{
- clearInterval(handle);handle=null;first=null;
- for(const osc of activeTones){try{osc.stop()}catch{}}activeTones.clear();lastBeep=-Infinity;
- for(const t of sets){t.done=false;t.end=null;el('row'+t.minutes).classList.remove('done');el('start'+t.minutes).disabled=false;el('start'+t.minutes).textContent=t.minutes+'分で開始'}
- el('elapsed').textContent='00:00';el('reset').hidden=true;say('');render()
+el('challenge').onsubmit=async e=>{
+ e.preventDefault();const code=el('code').value;
+ if(!challenge||linking||!/^\d{6}$/.test(code))return;
+ linking=true;el('code').value='';controls();
+ try{await challenge(code);challenge=null;el('challenge').hidden=true;await connected()}
+ catch{syncStatus('認証または接続を確認できませんでした。')}
+ finally{linking=false;controls()}
 };
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+el('disconnect').onclick=async()=>{
+ if(!synced||pending||linking)return;
+ synced=false;lastReadOk=false;revision=-1;offset=0;clearLocal();
+ try{await api.disconnect();syncStatus('この端末のみ。共有タイマーは消していません。')}
+ catch{syncStatus('ログアウトを確認できませんでした。')}
+};
+for(const t of sets)el('start'+t.minutes).onclick=async()=>{
+ if(linking||pending||(t.end!==null&&!t.done))return;
+ // Prepare audio during the tap; receiving a shared state never activates it.
+ void unlock();
+ if(!synced){
+  const now=Date.now();if(first===null)first=now;
+  t.end=now+t.minutes*60000;t.done=false;t.own=true;t.runId=null;
+  say(t.minutes+'分タイマーを開始しました。');startRender();render();controls();return;
+ }
+ if(!lastReadOk){await refresh();return}
+ pending=true;controls();
+ const runId=crypto.randomUUID().replaceAll('-','');owned.add(runId);
+ try{
+  const p=await api.request({action:'home-timer-start',minutes:t.minutes,runId});
+  accept(p);say(p.conflict?'そのタイマーはすでに計測中です。':t.minutes+'分タイマーを開始しました。');
+ }catch(e){unavailable(e);say('開始を確認できません。共有状態を読み直します。')}
+ finally{pending=false;controls();void refresh()}
+};
+el('checkSound').onclick=async()=>{if(await unlock()&&beep())say('通知音を再生しました。');else say('音を再生できませんでした。')};
+el('reset').onclick=async()=>{
+ if(linking||pending)return;
+ if(!synced){clearLocal();return}
+ if(!lastReadOk){await refresh();return}
+ pending=true;controls();
+ try{
+  const p=await api.request({action:'home-timer-reset',revision});accept(p);
+  if(!p.conflict)stopTones();say(p.conflict?'別の端末で変更されたためリセットしませんでした。':'両方のタイマーをリセットしました。');
+ }catch(e){unavailable(e);say('リセットを確認できませんでした。')}
+ finally{pending=false;controls();void refresh()}
+};
+setInterval(()=>void refresh(),5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();void refresh()}});
+controls();
 </script>
 </body>
 </html>
