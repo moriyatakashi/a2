@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'unsafe-inline'; frame-src https://sawa-roreki.firebaseapp.com https://accounts.google.com; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://sawa-roreki.firebaseapp.com https://sawa-owner-se-qr4p4ojpcq-dt.a.run.app; base-uri 'none'; form-action 'none'">
-<title>瀬の試し</title>
+<title>日ごとの記録</title>
 <style>
 :root { color-scheme: light; background: #f4f2e9; color: #163d38; font: 100%/1.6 system-ui, sans-serif }
 * { box-sizing: border-box }
@@ -32,17 +32,17 @@ button:focus-visible, input:focus-visible { outline: 3px solid #006b5a; outline-
 </head>
 <body><main>
 <nav aria-label="ページ移動"><a href="../">トップ</a> · <a href="../tasks/">タスク一覧</a></nav>
-<h1>瀬の試し</h1>
-<p>Google と認証アプリでログインすると、瀬の試しを最長24時間閲覧できます。</p>
-<button id="start" type="button" disabled>Google でログイン</button>
+<h1>日ごとの記録</h1>
+<p>Google と認証アプリの6桁でログインすると、ログアウトするまで見られます。</p>
+<button id="start" type="button" disabled>Google と6桁でログイン</button>
 <form id="factor" hidden>
-<label for="code">沢用の認証アプリの6桁</label>
+<label for="code">認証アプリの6桁</label>
 <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
 <button type="submit">確認</button>
 <button id="cancel" type="button">取り消す</button>
 </form>
 <button id="logout" type="button" hidden>ログアウト</button>
-<section id="list" hidden aria-label="瀬の試し"><label><input type="checkbox" id="show-done"> 済も出す</label><table><thead><tr><th scope="col">番号</th><th scope="col">種別</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table></section>
+<section id="list" hidden aria-label="日ごとの記録"><label><input type="checkbox" id="show-done"> 済も出す</label><table><thead><tr><th scope="col">番号</th><th scope="col">種別</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table></section>
 <section id="checks" hidden>
 <h2>日ごとの記録</h2><p>ボタンを押すと空欄、○、×の順に切り替わります。</p>
 <div id="choices"></div>

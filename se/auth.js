@@ -78,7 +78,7 @@ async function refresh(change = null) {
     return true;
   }
   try {
-    message("瀬の試しを確認しています。");
+    message("記録を確認しています。");
     const result = await user.getIdTokenResult();
     if (!current() || !await valid(result) || !current()) return;
     const response = await fetch(SE_ENDPOINT, {headers: {Authorization: "Bearer " + result.token},
@@ -106,7 +106,7 @@ async function refresh(change = null) {
     showChecks(data, change => { if (current()) refresh(change); });
     entryTable.show(entries.map(item => [item.番号, item.種別, item.状態]));
     el("list").hidden = !entries.length;
-    message(entries.length ? "瀬の試しを表示しています。" : "瀬の試しは0件です。");
+    message(entries.length ? "記録を表示しています。" : "記録は0件です。");
   } catch {
     if (current()) {
       clearRows();

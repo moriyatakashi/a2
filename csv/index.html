@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'unsafe-inline'; frame-src https://sawa-roreki.firebaseapp.com https://accounts.google.com; connect-src https://asia-northeast2-sawa-roreki.cloudfunctions.net/sawa-owner-csv https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://sawa-roreki.firebaseapp.com; base-uri 'none'; form-action 'none'">
 <title>K-17 本人用 CSV メモ</title>
 <style>
+a{color:inherit}
 body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:0}main{max-width:46rem;padding:1rem;margin:auto}label{display:block;margin:.5rem 0}input,button,textarea{font:inherit;min-height:44px;max-width:100%;box-sizing:border-box}textarea{width:100%;height:8rem}button{margin:.25rem 0}fieldset{min-width:0}section{margin:1rem 0}
 .table-scroll{max-width:100%;overflow:auto;max-height:65vh;border:1px solid #b7c9bc;border-radius:.5rem;background:#fff;overscroll-behavior-inline:contain}
 .table-scroll:focus-visible{outline:2px solid #176b5e;outline-offset:2px}
@@ -21,7 +22,7 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 .material-branch{margin:.75rem 0;padding:.5rem .65rem;background:#f8f4e6;border-left:3px solid #927543;border-radius:.3rem}.material-branch summary{cursor:pointer;font-weight:650}.material-branch p{margin:.45rem 0 .1rem;font-size:.9rem}
 </style></head><body><main>
 <a href="../">トップ</a><h1>本人用 CSV メモ</h1>
-<button id="start" type="button" disabled>Google でログイン</button>
+<button id="start" type="button" disabled>Google と6桁でログイン</button>
 <button id="logout" type="button" hidden>ログアウト</button>
 <form id="factor" hidden><label>認証アプリの6桁（入力すると自動で確認します）
 <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required pattern="[0-9]{6}"></label>

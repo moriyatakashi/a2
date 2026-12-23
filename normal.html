@@ -8,15 +8,24 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://sawa-se-lane-qr4p4ojpcq-dt.a.run.app; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>a2</title>
 <style>
-:root { color-scheme: light; background: #f4f2e9; color: #163d38; font: 100%/1.6 system-ui, sans-serif }
+:root { color-scheme: light; background: #f1f0e7; color: #1e3935; font: 100%/1.6 system-ui, -apple-system, "Hiragino Sans", Meiryo, sans-serif; --rule: #a2afa6 }
 * { box-sizing: border-box }
 body { margin: 0 }
-main { max-width: 48rem; margin: auto; padding: clamp(2rem, 9vw, 6rem) clamp(1.25rem, 5vw, 4rem) }
-h1 { margin: 0 0 2rem; padding-top: .35em; border-top: .12em solid; font: 500 clamp(4rem, 14vw, 9rem)/1.1 Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: -.05em }
-nav { margin-top: 3rem; border-top: 1px solid #9caea3 }
-a, a:visited { display: flex; align-items: center; justify-content: space-between; padding: 1.2rem .25rem; border-bottom: 1px solid #9caea3; color: inherit; text-decoration: none; font-size: 1.25rem }
-a:hover { background: #e4eadf }
-a:focus-visible { outline: 3px solid #006b5a; outline-offset: 2px }
+main { width: min(100% - 40px, 560px); margin: clamp(54px, 12vh, 94px) auto 48px }
+h1 { border-top: 7px solid; font: 400 clamp(60px, 17vw, 84px)/1 Georgia, "Times New Roman", serif; letter-spacing: -.055em; margin: 0 0 31px; padding-top: 27px }
+#daily:empty { display: none }
+nav ul, details ul { list-style: none; margin: 0; padding: 0 }
+nav li { border-top: 1px solid var(--rule) }
+nav li:last-child { border-bottom: 1px solid var(--rule) }
+a, summary { color: inherit }
+nav a { display: flex; align-items: center; min-height: 67px; padding: 9px 5px; text-decoration: none; font-size: clamp(20px, 5.7vw, 24px); font-weight: 500 }
+a:focus-visible, summary:focus-visible { outline: 2px solid; outline-offset: 3px }
+nav a:hover, nav a:active { background: #dce1d7 }
+details { margin-top: 19px; padding-inline: 5px }
+summary { display: inline-flex; align-items: center; min-height: 44px; list-style: none; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; font-size: 15px }
+summary::-webkit-details-marker { display: none }
+details ul { border-left: 1px solid var(--rule); padding-left: 14px }
+details a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: .22em }
 </style>
 <script type="module" src="./daily.js"></script>
 </head>
@@ -24,10 +33,23 @@ a:focus-visible { outline: 3px solid #006b5a; outline-offset: 2px }
 <main>
 <h1>a2</h1>
 <p id="daily"></p>
-<nav aria-label="入口">
-<a href="tasks/">タスク一覧<span aria-hidden="true">→</span></a>
-<a href="se/">日ごとの記録<span aria-hidden="true">→</span></a>
+<nav aria-label="a2の入口">
+<ul>
+<li><a href="tasks/">タスク一覧</a></li>
+<li><a href="schedule/">スケジュール</a></li>
+<li><a href="csv/">資料</a></li>
+<li><a href="daily-score/">日々記録</a></li>
+</ul>
 </nav>
+<details>
+<summary>sample</summary>
+<ul>
+<li><a href="days/">日ごとの記録</a></li>
+<li><a href="sample/k14/">坂のはがき</a></li>
+<li><a href="sample/home-timer/">帰宅タイマー</a></li>
+<li><a href="sample/">見本一覧</a></li>
+</ul>
+</details>
 </main>
 </body>
 </html>

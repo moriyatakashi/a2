@@ -33,10 +33,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #006b5a; outline-
 <body><main>
 <nav aria-label="ページ移動"><a href="../">トップ</a> · <a href="../tasks/">タスク一覧</a></nav>
 <h1>瀬の試し</h1>
-<p>Google と認証アプリでログインすると、瀬の試しを最長24時間閲覧できます。</p>
-<button id="start" type="button" disabled>Google でログイン</button>
+<p>Google と認証アプリの6桁でログインすると、ログアウトするまで見られます。</p>
+<button id="start" type="button" disabled>Google と6桁でログイン</button>
 <form id="factor" hidden>
-<label for="code">沢用の認証アプリの6桁</label>
+<label for="code">認証アプリの6桁</label>
 <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
 <button type="submit">確認</button>
 <button id="cancel" type="button">取り消す</button>
