@@ -19,7 +19,7 @@ nav a::after { content: none; }
 </style>
 </head><body><main><header><a href="../">トップ</a><h1>スケジュール</h1></header>
 <section aria-label="ログイン">
-<button type="button" id="login">Google と6桁でログイン</button> <button type="button" id="logout" hidden>ログアウト</button>
+<button type="button" id="login">Google と6桁でログイン</button> <button type="button" id="logout" hidden>本人ログアウト（日々記録・予定）</button>
 <form id="mfa" hidden><label for="code">認証アプリの6桁</label> <input id="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button type="submit">確認</button></form>
 <p role="status" id="status"></p></section>
 <div id="content" hidden><section><h2>依頼の元ネタ</h2>
@@ -28,4 +28,4 @@ nav a::after { content: none; }
 <div id="candidates"></div>
 <div class="controls"><button type="button" id="koma" disabled>こまに頼む</button><button type="button" id="suma" disabled>すまに頼む</button><button type="button" id="either" disabled>どちらでも</button></div>
 </details></section><section><h2 id="count">依頼 0件</h2><div id="queue"><p>まだ依頼はありません。</p></div></section></div>
-</main><script type="module" src="./schedule.js?v=session-change-20270101"></script></body></html>
+</main><script type="module" src="./schedule.js?v=owner-session-20270101"></script></body></html>
