@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
+import { getAuth, initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, GoogleAuthProvider,
   signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 const settings={persistence:browserLocalPersistence,popupRedirectResolver:browserPopupRedirectResolver};
@@ -9,19 +9,22 @@ const fresh=initializeAuth(initializeApp({
   projectId: "sawa-roreki",
   appId: "1:745419768759:web:cc63690386424c42cd1e32"
 },"a2-daily-score"),settings);
-const legacy=initializeAuth(initializeApp({
+const oldConfig={
   apiKey: "AIzaSyDuPw8nMuFWx8ghV5ZeBGETeiNII3uk4l8",
   authDomain: "ab01-9f35a.firebaseapp.com",
   projectId: "ab01-9f35a",
   storageBucket: "ab01-9f35a.firebasestorage.app",
   messagingSenderId: "502154862201",
   appId: "1:502154862201:web:4ca0c72225af6bd0147ea8",
-},"a2-daily-score-legacy"),settings);
+};
+// a1の既存Googleログインだけ読み合わせる。a2旧専用の保存枠はこれまで通り維持。
+const legacy=initializeAuth(initializeApp(oldConfig,"a2-daily-score-legacy"),settings);
+const sharedLegacy=getAuth(initializeApp(oldConfig));
 const E=id=>document.getElementById(id);
 const pointsButtons=[...document.querySelectorAll("[data-points]")];
 const localDay=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
 E("day").value=localDay;E("month").value=localDay.slice(0,7);
-let score=null,pending=null,busy=false,challenge=null,epoch=0,editing=null;
+let score=null,pending=null,busy=false,challenge=null,epoch=0,editing=null,legacyNeedsLogin=false;
 const customPoints=E("custom-points");
 function customScore(text){
   const value=text.trim();
@@ -50,21 +53,32 @@ async function newer(){
      c.firebase?.sign_in_second_factor!=="totp")throw new RequestError(403,"login");
   return {user:u,token:t.token};
 }
-async function legacyToken(){
-  const n=fresh.currentUser,o=legacy.currentUser;
-  if(!n?.emailVerified||!o?.emailVerified||n.email!==o.email)throw new RequestError(403,"legacy_login");
-  const t=await o.getIdTokenResult();
-  if(fresh.currentUser!==n||legacy.currentUser!==o||t.claims.firebase?.sign_in_provider!=="google.com")
-    throw new RequestError(403,"legacy_login");
-  return t.token;
+function matchingOldAuth(){
+  const n=fresh.currentUser;
+  if(!n?.emailVerified||!n.email)return null;
+  return [legacy,sharedLegacy].find(a=>{
+    const o=a.currentUser;
+    return o?.emailVerified&&o.email===n.email&&typeof o.uid==="string"&&!!o.uid;
+  })??null;
+}
+async function legacyToken(expectedUid=null){
+  const n=fresh.currentUser,a=matchingOldAuth(),o=a?.currentUser;
+  try{
+    if(!n||!o||(expectedUid!==null&&o.uid!==expectedUid))throw new RequestError(403,"legacy_login");
+    const t=await o.getIdTokenResult();
+    if(fresh.currentUser!==n||a.currentUser!==o||matchingOldAuth()!==a||t.claims.firebase?.sign_in_provider!=="google.com")
+      throw new RequestError(403,"legacy_login");
+    legacyNeedsLogin=false;
+    return t.token;
+  }catch(e){legacyNeedsLogin=true;throw new RequestError(403,"legacy_login");}
 }
 async function newApi(p){
   const {token}=await newer();
   return req(endpoint,token,{method:"POST",body:JSON.stringify(p)});
 }
-async function readOld(day){
+async function readOld(day,expectedUid=null){
   const q=new URLSearchParams({"mask.fieldPaths":"score"});
-  return req(oldBase+day+"?"+q,await legacyToken(),{},true);
+  return req(oldBase+day+"?"+q,await legacyToken(expectedUid),{},true);
 }
 function readOldPoints(doc){
   const f=doc?.fields?.score;
@@ -72,12 +86,12 @@ function readOldPoints(doc){
   return Number(f.integerValue??f.doubleValue);
 }
 async function writeOld(p){
-  const current=await readOld(p.record.date);
+  const current=await readOld(p.record.date,p.oldUid);
   if(readOldPoints(current)===p.record.points)return;
   if((current?.updateTime??null)!==p.oldTime)throw new RequestError(409,"old_changed");
   const q=new URLSearchParams({"updateMask.fieldPaths":"score"});
   if(p.oldTime)q.set("currentDocument.updateTime",p.oldTime);else q.set("currentDocument.exists","false");
-  await req(oldBase+p.record.date+"?"+q,await legacyToken(),{method:"PATCH",body:JSON.stringify({fields:{score:{integerValue:String(p.record.points)}}})});
+  await req(oldBase+p.record.date+"?"+q,await legacyToken(p.oldUid),{method:"PATCH",body:JSON.stringify({fields:{score:{integerValue:String(p.record.points)}}})});
 }
 function linkText(e){if(e.code==="recent_auth_required")return "新の保存には6桁での再ログインが必要です。";
   if(e.code==="legacy_login")return "旧の日々記録に同じGoogleアカウントでログインしてください。";
@@ -87,7 +101,10 @@ function controls(){
   const signed=!!fresh.currentUser;
   E("login").hidden=signed&&!pending;
   E("login").disabled=busy||!!challenge; E("mfa").hidden=!challenge;
-  E("legacy-login").hidden=!signed||!!legacy.currentUser;E("legacy-login").disabled=busy;
+  const oldAuth=matchingOldAuth();
+  E("legacy-login").hidden=!signed||(!legacyNeedsLogin&&!!oldAuth);E("legacy-login").disabled=busy;
+  E("legacy-session").hidden=!signed||!oldAuth||legacyNeedsLogin;
+  E("legacy-session").textContent=oldAuth===sharedLegacy?"旧記録：a1のログインを利用（保存時に確認）":"旧記録：専用ログイン済み（保存時に確認）";
   E("logout").hidden=!signed&&!legacy.currentUser;E("logout").disabled=busy;
   E("retry").hidden=!pending;E("retry").disabled=busy;
   E("discard").hidden=!pending;E("discard").disabled=busy;E("save").disabled=busy||!!pending;
@@ -118,7 +135,7 @@ E("legacy-login").onclick=async()=>{
   }catch(e){await signOut(legacy);E("status").textContent=linkText(e);}finally{busy=false;controls();}
 };
 E("logout").onclick=async()=>{
-  busy=true;epoch++;pending=null;challenge=null;E("note").value="";E("code").value="";
+  busy=true;epoch++;pending=null;challenge=null;legacyNeedsLogin=false;E("note").value="";E("code").value="";
   score=null;editing=null;customPoints.value="";customPoints.setCustomValidity("");renderScores();
   E("result").textContent="";E("records").replaceChildren();E("content").hidden=true;E("history").hidden=true;controls();
   try{await Promise.all([signOut(fresh),signOut(legacy)]);}finally{busy=false;controls();}
@@ -215,13 +232,15 @@ E("form").onsubmit=async e=>{
       E("result").textContent="別の入力で更新されました。月の記録からもう一度読み込んでください。";
       await show();return;
     }
-    const previous=oldNeeded?await readOld(day):null;
+    const oldUid=oldNeeded?matchingOldAuth()?.currentUser?.uid:null;
+    if(oldNeeded&&!oldUid){legacyNeedsLogin=true;throw new RequestError(403,"legacy_login");}
+    const previous=oldNeeded?await readOld(day,oldUid):null;
     const previousPoints=readOldPoints(previous);
     const removed=[current?.note&&!note?"出来事":"",current?.points!=null&&points===null?"点数":""].filter(Boolean);
     const warning=removed.length?"（新の日々記録から現在の"+removed.join("・")+"が消えます）":"";
     if((current||(previousPoints!==null&&previousPoints!==points))&&!window.confirm(day+" の既存の記録を更新しますか？"+warning))return;
     assertPendingOwner(ownerUid);
-    pending={ownerUid,oldNeeded,oldTime:previous?.updateTime??null,record:{action:"hibi-save",date:day,points,
+    pending={ownerUid,oldNeeded,oldUid,oldTime:previous?.updateTime??null,record:{action:"hibi-save",date:day,points,
       category:E("category").value,note,writer:who,requestId:crypto.randomUUID(),expected:current?.requestId??null}};
     await perform();
   }catch(e){E("result").textContent="書き込みは開始していません。"+linkText(e);}
@@ -232,4 +251,5 @@ E("discard").onclick=async()=>{pending=null;E("result").textContent="再試行�
 E("month").onchange=show;
 onAuthStateChanged(fresh,()=>{controls();void show()});
 onAuthStateChanged(legacy,controls);
+onAuthStateChanged(sharedLegacy,controls);
 controls();

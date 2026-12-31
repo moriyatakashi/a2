@@ -4,10 +4,10 @@ import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const daily=read("daily-score/daily-score.js"),schedule=read("schedule/schedule.js");
 const config=s=>({api:s.match(/apiKey:\s*"([^"]+)"/)?.[1],app:s.match(/appId:\s*"([^"]+)"/)?.[1],name:s.match(/\},"([^"]+)"\),settings\)/)?.[1],project:s.match(/projectId:\s*"([^"]+)"/)?.[1]});
-test("本人認証だけ同じSDKの保存枠、旧記録は別名のまま",()=>{
+test("本人認証は日々・予定だけ共用、旧記録は専用枠とa1の既存枠",()=>{
  const a=config(daily),b=config(schedule);
  assert.ok(a.api&&a.app&&a.project);assert.deepEqual(a,b);assert.equal(a.name,"a2-daily-score");
- assert.match(daily,/"a2-daily-score-legacy"\),settings/);assert.match(daily,/ab01-9f35a/);
+ assert.match(daily,/"a2-daily-score-legacy"\),settings/);assert.match(daily,/getAuth\(initializeApp\(oldConfig\)\)/);assert.match(daily,/ab01-9f35a/);
  for(const p of ["tasks/auth.js","se/auth.js","csv/owner.mjs"])assert.doesNotMatch(read(p),/"a2-daily-score"/);
 });
 for(const [label,source] of [["日々記録",daily],["予定",schedule]]){
@@ -38,6 +38,52 @@ test("旧記録への二重保存は元の本人UID以外で続行しない",()=
 });
 test("予定の再送防止・共用ログアウト案内を維持",()=>{
  assert.match(schedule,/finally\{await finishSave\(epoch\)\}/);
- assert.match(read("daily-score/index.html"),/ログアウト（日々記録・予定・旧記録）/);
+ assert.match(read("daily-score/index.html"),/ログアウト（日々記録・予定・旧専用）/);
  assert.match(read("schedule/index.html"),/本人ログアウト（日々記録・予定）/);
+});
+
+function oldHarness(){
+  class RequestError extends Error{constructor(status,code){super(code);this.status=status}}
+  const fresh={currentUser:null},legacy={currentUser:null},sharedLegacy={currentUser:null};
+  const code=daily.slice(daily.indexOf("function matchingOldAuth(){"),daily.indexOf("async function newApi(p){"));
+  const make=new Function("fresh","legacy","sharedLegacy","RequestError","let legacyNeedsLogin=false;"+code+";return {matchingOldAuth,legacyToken,needsLogin:()=>legacyNeedsLogin};");
+  return {fresh,legacy,sharedLegacy,...make(fresh,legacy,sharedLegacy,RequestError)};
+}
+const fictUser=(uid,email="owner@example.invalid",provider="google.com")=>({uid,emailVerified:true,email,getIdTokenResult:async()=>({token:uid,claims:{firebase:{sign_in_provider:provider}}})});
+test("a1ログインが一致すれば旧専用の再ログインは不要",async()=>{
+  const h=oldHarness();h.fresh.currentUser=fictUser("new");h.sharedLegacy.currentUser=fictUser("old-a1");
+  assert.equal(h.matchingOldAuth(),h.sharedLegacy);assert.equal(await h.legacyToken("old-a1"),"old-a1");assert.equal(h.needsLogin(),false);
+});
+test("専用ログインがあれば従来の枠を優先",async()=>{
+  const h=oldHarness();h.fresh.currentUser=fictUser("new");h.sharedLegacy.currentUser=fictUser("old-a1");h.legacy.currentUser=fictUser("old-specific");
+  assert.equal(h.matchingOldAuth(),h.legacy);assert.equal(await h.legacyToken("old-specific"),"old-specific");
+});
+test("別人・メール未確認・新側未認証・旧UID不一致は拒否",async()=>{
+  const h=oldHarness();h.sharedLegacy.currentUser=fictUser("old-a1");
+  await assert.rejects(h.legacyToken(),e=>e.status===403);
+  h.fresh.currentUser=fictUser("new","other@example.invalid");assert.equal(h.matchingOldAuth(),null);
+  await assert.rejects(h.legacyToken(),e=>e.status===403);
+  h.fresh.currentUser=fictUser("new");h.sharedLegacy.currentUser.emailVerified=false;
+  await assert.rejects(h.legacyToken(),e=>e.status===403);
+  h.sharedLegacy.currentUser=fictUser("old-a1");await assert.rejects(h.legacyToken("different"),e=>e.status===403);
+});
+test("Google以外、トークン取得失敗、途中ログアウト、旧枠切替を拒否",async()=>{
+  for(const scenario of ["provider","failed","fresh-out","old-out","switch"]){
+    const h=oldHarness();h.fresh.currentUser=fictUser("new");h.sharedLegacy.currentUser=fictUser("old-a1","owner@example.invalid",scenario==="provider"?"password":"google.com");
+    if(scenario!=="provider")h.sharedLegacy.currentUser.getIdTokenResult=async()=>{
+      if(scenario==="failed")throw Error("expired");
+      if(scenario==="fresh-out")h.fresh.currentUser=null;
+      if(scenario==="old-out")h.sharedLegacy.currentUser=null;
+      if(scenario==="switch")h.legacy.currentUser=fictUser("other-old-uid");
+      return {token:"fiction",claims:{firebase:{sign_in_provider:"google.com"}}};
+    };
+    await assert.rejects(h.legacyToken(),e=>e.status===403);assert.equal(h.needsLogin(),true);
+  }
+});
+test("a1共用枠のログイン・ログアウトを勝手に操作しない。保存は初回の旧UIDに固定",()=>{
+  assert.doesNotMatch(daily,/sign(?:InWithPopup|Out)\(sharedLegacy/);
+  assert.match(daily,/onAuthStateChanged\(sharedLegacy,controls\)/);
+  assert.match(daily,/readOld\(day,oldUid\)/);assert.match(daily,/readOld\(p.record.date,p.oldUid\)/);
+  assert.match(daily,/legacyToken\(p.oldUid\),\{method:"PATCH"/);
+  assert.match(daily,/pending=\{ownerUid,oldNeeded,oldUid,/);
 });
