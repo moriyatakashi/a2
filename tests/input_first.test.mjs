@@ -6,11 +6,11 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const hrefs = html => [...html.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]);
 const primary = html => hrefs(html.match(/<nav[\s\S]*?<\/nav>/)[0]);
 const expected = [
-  "daily-score/", "days/", "https://moriyatakashi.github.io/a1/src/m8/", "https://moriyatakashi.github.io/a1/src/m12/",
+  "daily-score/", "https://moriyatakashi.github.io/a1/src/m8/", "https://moriyatakashi.github.io/a1/src/m12/",
   "https://moriyatakashi.github.io/a3/bbs/", "https://moriyatakashi.github.io/a3/contact/",
   "tasks/", "schedule/", "csv/", "sample/home-timer/"
 ];
-test("入力6入口を管理4入口より先に並べる", () => {
+test("入力5入口を管理4入口より先に並べる", () => {
   assert.deepEqual(primary(read("index.html")), expected);
   assert.deepEqual(primary(read("normal.html")), expected);
 });
@@ -25,5 +25,6 @@ test("旧入口と朝の一文の読取を維持", () => {
   assert.equal(new Set(hrefs(html)).size, hrefs(html).length, "同じ入口を重複させない");
 });
 test("メンテ中も新しい主要入口をすべて残す", () => {
-  assert.deepEqual(primary(read("maint.html")), expected);
+  assert.deepEqual(primary(read("maint.html")), [expected[0], "days/", ...expected.slice(1)]);
+  assert.ok(read("index.html").match(/<details>[\s\S]*?<\/details>/)?.[0].includes('href="days/"'));
 });
