@@ -106,6 +106,24 @@ E("logout").onclick=async()=>{
  busy=true;generation++;challenge=null;dataset=null;picked=null;signed=false;refreshNeeded=false;E("code").value="";E("status").textContent="";display();
  try{await signOut(fresh)}finally{busy=false;controls()}
 };
+async function finishSave(epoch){
+ try{
+  if(epoch===generation)return;
+  // 認証が切り替わった途中の保存は再送しない。新しい状態の一覧で確認する。
+  picked=null;dataset=null;display();
+  if(!signed||!fresh.currentUser){
+   E("status").textContent="本人確認が変わりました。再ログイン後に一覧で確認してください。再送はしていません。";
+   return;
+  }
+  const current=generation;
+  try{
+   await loadList(current);
+   if(current===generation){refreshNeeded=false;E("status").textContent="本人確認が変わりました。最新の一覧で前の依頼を確認してください。再送はしていません。";}
+  }catch(e){
+   if(current===generation){refreshNeeded=true;E("status").textContent="一覧を確認できませんでした。ログインして読み直してください。再送はしていません。";}
+  }
+ }finally{busy=false;controls()}
+}
 for(const assignee of Object.keys(names))E(assignee).onclick=async()=>{
  if(!picked||busy||!dataset)return;
  const date=picked, epoch=generation;let saved=false;
@@ -121,10 +139,10 @@ for(const assignee of Object.keys(names))E(assignee).onclick=async()=>{
   if(e.code==="recent_auth_required")refreshNeeded=true;
   E("status").textContent=saved?"保存済みですが、一覧を読み直せませんでした。":message(e);
   if(e.status===409)try{await loadList(epoch)}catch{}
- }finally{if(epoch===generation){busy=false;controls()}}
+ }finally{await finishSave(epoch)}
 };
 onAuthStateChanged(fresh,async user=>{
- const epoch=++generation;dataset=null;signed=!!user;display();
+ const epoch=++generation;dataset=null;picked=null;signed=!!user;display();
  if(!user)return;
  try{await loadList(epoch);if(epoch===generation){refreshNeeded=false;E("status").textContent="";controls()}}
  catch(e){if(epoch===generation){refreshNeeded=true;E("status").textContent=message(e);controls()}}
