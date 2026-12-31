@@ -7,7 +7,7 @@ const hrefs = html => [...html.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]);
 const primary = html => hrefs(html.match(/<nav[\s\S]*?<\/nav>/)[0]);
 const expected = [
   "daily-score/", "https://moriyatakashi.github.io/a1/src/m8/", "https://moriyatakashi.github.io/a1/src/m12/",
-  "https://moriyatakashi.github.io/a3/bbs/", "https://moriyatakashi.github.io/a3/contact/",
+  "https://moriyatakashi.github.io/a3/bbs/#composer", "https://moriyatakashi.github.io/a3/contact/#composer",
   "tasks/", "schedule/", "csv/", "sample/home-timer/"
 ];
 test("入力5入口を管理4入口より先に並べる", () => {
@@ -23,6 +23,7 @@ test("旧入口と朝の一文の読取を維持", () => {
   assert.match(html, /<script type="module" src="\.\/daily\.js"><\/script>/);
   assert.match(html, /style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'/);
   assert.equal(new Set(hrefs(html)).size, hrefs(html).length, "同じ入口を重複させない");
+  for (const url of ["https://moriyatakashi.github.io/a3/bbs/", "https://moriyatakashi.github.io/a3/contact/"]) assert.ok(hrefs(html).includes(url), url);
 });
 test("メンテ中も新しい主要入口をすべて残す", () => {
   assert.deepEqual(primary(read("maint.html")), [expected[0], "days/", ...expected.slice(1)]);
