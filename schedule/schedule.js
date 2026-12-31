@@ -69,8 +69,11 @@ function display(){
   const c=dataset.candidates.find(x=>x.date===r.date);
   const when=new Date(r.requestedAt);
   const moment=Number.isFinite(when.getTime())?" ｜ 記録 "+time.format(when):"";
-  queue.append(part("p",r.date+" 第"+(c?.round??"")+"回 ｜ "+(names[r.assignee]??"")+
-       "・未受取"+moment+"。"+(r.assignee==="either"?"どちらか一人にチャットで":"チャットで")+"「backup-check の "+r.date+" を見て」"));
+  const canAct=r.state==="unreceived"&&c?.available===true;
+  const label=r.state==="withdrawn"?"取り下げ（依頼の再実行なし）":
+       r.state==="unreceived"?(canAct?"未受取":"期限経過・未受取"):"状態未確認";
+  const hint=canAct?"。"+(r.assignee==="either"?"どちらか一人にチャットで":"チャットで")+"「backup-check の "+r.date+" を見て」":"";
+  queue.append(part("p",r.date+" 第"+(c?.round??"")+"回 ｜ "+(names[r.assignee]??"")+"・"+label+moment+hint));
  }
  controls();
 }
