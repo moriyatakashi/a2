@@ -5,7 +5,17 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f1f4ee;color:#173931;font:16px/1.65 system-ui,sans-serif}main{max-width:58rem;margin:auto;padding:clamp(1rem,4vw,3rem)}a{color:#1d5b4d;text-underline-offset:.2em}h1{font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.25;margin:.4rem 0}h2{font-size:1.2rem;margin:0}.eyebrow,.lane{font-size:.85rem;letter-spacing:.06em;font-weight:700;color:#356357}.intro{margin:.65rem 0 1.75rem}.routes,.split{padding:0;margin:.65rem 0 0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.routes li,.box{border:1px solid #b7cbbd;border-radius:.65rem;background:#fff;padding:.7rem .9rem}.routes strong,.box strong{display:block}.routes small{font-size:.86rem;display:block}.arrow{text-align:center;color:#28574b;font-weight:700;margin:.35rem 0}.core{background:#dcece0;text-align:center}.summary{background:#deede6;border-color:#88b6a0}.settlement{background:#f8ecd7;border-color:#cbb78d}.split p,.box p{margin:.35rem 0 0}.split .arrow{margin-top:0}.example{margin-top:1.15rem;border-left:.25rem solid #ad823a;padding:.2rem .8rem;background:#fff8e9}.example p{margin:.2rem 0}footer{font-size:.88rem;margin-top:1.4rem}@media(max-width:32rem){.split{grid-template-columns:1fr}.routes li,.box{padding:.63rem}.intro{margin-bottom:1.1rem}}@media print{body{background:white}main{padding:0}.box,.routes li,.example{break-inside:avoid}}
 .counter{background:#fff8e9;border-color:#cbb78d}.counter-flow{list-style:none;margin:.55rem 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}.counter-flow li{background:white;border:1px solid #d8c8a7;border-radius:.45rem;padding:.5rem .65rem}.counter-flow li::marker{content:""}@media(max-width:38rem){.counter-flow{grid-template-columns:1fr}}
-</style></head><body><main>
+</style><style id="a2-common-theme">
+/* W-38: トップの生成り色と深緑を共通に。各画面の配置・操作固有の指定を残す。 */
+:root, body { background-color: #f1f0e7; color: #1e3935; }
+h1 { font-family: Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 500; }
+nav a, main > a:first-child { color: #1e3935; text-underline-offset: .2em; }
+nav a::after { content: none; }
+/* 個々の操作ボタンの明示色や状態は優先。未指定の場合だけ共通の見た目。 */
+:where(button) { font-family: inherit; color: #1e3935; background-color: #fffdf5; border: 1px solid #607b71; border-radius: .25rem; min-height: 44px; }
+:where(button):focus-visible { outline: 3px solid #006b5a; outline-offset: 2px; }
+</style>
+</head><body><main>
 <nav><a href="../?table=payment-methods&amp;material=electricity-billing-host-flow">電力会社の料金システム図に戻る</a></nav>
 <header><p class="eyebrow">電力会社の料金システム ／ 収納・消込</p><h1>収納日計表ができるまで</h1>
 <p class="intro">通常の入口は4つ。電力会社が窓口で直接現金を受け取る場合は、結果ファイルの取込とは別に、窓口端末から登録します。</p></header>
