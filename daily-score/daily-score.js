@@ -21,7 +21,7 @@ const E=id=>document.getElementById(id);
 const pointsButtons=[...document.querySelectorAll("[data-points]")];
 const localDay=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
 E("day").value=localDay;E("month").value=localDay.slice(0,7);
-let score=null,pending=null,busy=false,challenge=null,epoch=0;
+let score=null,pending=null,busy=false,challenge=null,epoch=0,editing=null;
 const customPoints=E("custom-points");
 function customScore(text){
   const value=text.trim();
@@ -119,7 +119,7 @@ E("legacy-login").onclick=async()=>{
 };
 E("logout").onclick=async()=>{
   busy=true;epoch++;pending=null;challenge=null;E("note").value="";E("code").value="";
-  score=null;customPoints.value="";customPoints.setCustomValidity("");renderScores();
+  score=null;editing=null;customPoints.value="";customPoints.setCustomValidity("");renderScores();
   E("result").textContent="";E("records").replaceChildren();E("content").hidden=true;E("history").hidden=true;controls();
   try{await Promise.all([signOut(fresh),signOut(legacy)]);}finally{busy=false;controls();}
 };
@@ -134,12 +134,33 @@ async function show(){
     for(const r of list.slice().sort((a,b)=>b.date.localeCompare(a.date))){
       const li=document.createElement("li"),t=document.createElement("strong"),p=document.createElement("p");
       t.textContent=[r.date,r.points==null?"":r.points+"点",categoryName[r.category],writerName[r.writer]].filter(Boolean).join(" ｜ ");
-      p.textContent=r.note;li.append(t,p);E("records").append(li);
+      p.textContent=r.note;
+      const edit=document.createElement("button");edit.type="button";edit.className="quiet";edit.textContent="この記録を編集";
+      edit.addEventListener("click",()=>loadRecord(r));li.append(t,p,edit);E("records").append(li);
     }
     E("history-status").textContent=list.length?list.length+"件":"この月はまだ記録がありません";
     E("content").hidden=false;E("history").hidden=false;E("status").textContent="";
   }catch(e){if(gen===epoch)E("status").textContent=linkText(e);}
 }
+function loadRecord(r){
+  if(busy||pending)return;
+  if((score!==null||customPoints.value.trim()||E("note").value.trim()||E("category").value||E("writer").value!=="owner")&&
+      !window.confirm("入力中の内容を、この記録に置き換えますか？"))return;
+  E("day").value=r.date;
+  E("writer").value=r.writer;
+  E("category").value=r.category;
+  E("note").value=r.note;
+  const preset=pointsButtons.some(b=>Number(b.dataset.points)===r.points);
+  score=preset?r.points:null;
+  customPoints.value=r.points===null||preset?"":String(r.points);
+  customPoints.setCustomValidity("");
+  renderScores();
+  E("details").open=!!(r.note||r.category);
+  editing={date:r.date,requestId:r.requestId};
+  E("result").textContent="既存の記録を読み込みました。変更してから記録してください。";
+  E("form").scrollIntoView({block:"start"});
+}
+E("day").addEventListener("change",()=>{editing=null;});
 function renderScores(){
   for(const k of pointsButtons)k.setAttribute("aria-pressed",String(Number(k.dataset.points)===score));
 }
@@ -165,7 +186,7 @@ async function perform(){
     }
     if(p.oldNeeded&&!p.oldDone){await writeOld(p);p.oldDone=true;}
     E("result").textContent="新：保存済み ／ 旧："+(p.oldNeeded?"保存済み":"対象外");
-    pending=null;
+    pending=null;editing=null;
     E("note").value="";E("category").value="";score=null;customPoints.value="";customPoints.setCustomValidity("");renderScores();
     E("month").value=p.record.date.slice(0,7);await show();
   }catch(e){
@@ -184,9 +205,15 @@ E("form").onsubmit=async e=>{
   busy=true;controls();try{
     const oldNeeded=who==="owner"&&points!==null;
     const list=await records(day.slice(0,7)), current=list.find(r=>r.date===day);
+    if(editing?.date===day&&current?.requestId!==editing.requestId){
+      E("result").textContent="別の入力で更新されました。月の記録からもう一度読み込んでください。";
+      await show();return;
+    }
     const previous=oldNeeded?await readOld(day):null;
     const previousPoints=readOldPoints(previous);
-    if((current||(previousPoints!==null&&previousPoints!==points))&&!window.confirm(day+" の既存の記録を更新しますか？"))return;
+    const removed=[current?.note&&!note?"出来事":"",current?.points!=null&&points===null?"点数":""].filter(Boolean);
+    const warning=removed.length?"（新の日々記録から現在の"+removed.join("・")+"が消えます）":"";
+    if((current||(previousPoints!==null&&previousPoints!==points))&&!window.confirm(day+" の既存の記録を更新しますか？"+warning))return;
     pending={oldNeeded,oldTime:previous?.updateTime??null,record:{action:"hibi-save",date:day,points,
       category:E("category").value,note,writer:who,requestId:crypto.randomUUID(),expected:current?.requestId??null}};
     await perform();
