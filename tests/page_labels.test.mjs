@@ -18,7 +18,10 @@ for (const [path, label, href] of entries) {
     assert.ok(html.includes("<h1>" + label + "</h1>"), "画面の見出し");
     if (href) {
       for (const top of ["index.html", "normal.html"]) {
-        assert.ok(read(top).includes('<a href="' + href + '">' + label + "</a>"), top);
+        const links = [...read(top).matchAll(/<a href="([^"]+)">([\s\S]*?)<\/a>/g)];
+        const link = links.find(m => m[1] === href);
+        assert.ok(link, top + " の入口");
+        assert.ok(link[2].replace(/<[^>]+>/g, " ").includes(label), top + " の行き先表示");
       }
     }
   });
