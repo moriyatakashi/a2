@@ -33,7 +33,7 @@ async function newApi(p){
   const {token}=await newer();
   return req(endpoint,token,{method:"POST",body:JSON.stringify(p)});
 }
-let busy=false, challenge=null, signed=false, refreshNeeded=false, generation=0, dataset=null, picked=null;
+let busy=false, challenge=null, signed=false, refreshNeeded=false, generation=0, dataset=null, picked=null, resumeChoice=null;
 const names={koma:"こま",suma:"すま",either:"どちらでも"};
 const time=new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
 function part(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
@@ -42,9 +42,16 @@ function message(e){
  if(e.status===409)return "同じ日付の依頼がすでにあります。";
  return "スケジュールを確認できませんでした。";
 }
+function restoreChoice(choice,user,data){
+ if(!choice||!user||choice.uid!==user.uid||!data)return null;
+ return data.candidates.some(c=>c.date===choice.date&&c.available)&&!data.requests.some(r=>r.date===choice.date)?choice.date:null;
+}
 function controls(){
  E("login").hidden=signed&&!refreshNeeded;E("login").disabled=busy||!!challenge;
  E("logout").hidden=!signed;E("logout").disabled=busy;E("mfa").hidden=!challenge;
+ E("relogin").hidden=!signed||!refreshNeeded;E("relogin").disabled=busy||!!challenge;
+ E("input-status").textContent=E("status").textContent;
+ for(const radio of E("candidates").querySelectorAll('input[name="schedule-day"]'))radio.disabled=busy||!dataset||dataset.requests.some(r=>r.date===radio.value);
  for(const id of Object.keys(names))E(id).disabled=!dataset||!picked||busy;
 }
 function display(){
@@ -56,11 +63,11 @@ function display(){
  for(const c of dataset.candidates){
   if(!c.available)continue;
   const month=c.date.slice(0,7);
-  if(!groups.has(month)){const d=part("details");d.className="month";d.open=groups.size===0;d.append(part("summary",month.slice(0,4)+"年"+Number(month.slice(5))+"月"));groups.set(month,d);cand.append(d)}
+  if(!groups.has(month)){const d=part("details");d.className="month";d.open=groups.size===0||picked?.slice(0,7)===month;d.append(part("summary",month.slice(0,4)+"年"+Number(month.slice(5))+"月"));groups.set(month,d);cand.append(d)}
   const label=part("label");label.className="date";
   const radio=part("input");radio.type="radio";radio.name="schedule-day";radio.value=c.date;
   radio.checked=picked===c.date;radio.disabled=!c.available||records.has(c.date);
-  radio.addEventListener("change",()=>{if(radio.checked){picked=c.date;controls()}});
+  radio.addEventListener("change",()=>{if(!busy&&radio.checked){picked=c.date;controls()}});
   label.append(radio,part("span",Number(month.slice(5))+"月 第"+c.round+"回"),part("span",c.date.slice(5).replace("-","/")+"（日）"));groups.get(month).append(label);
  }
  E("count").textContent="依頼 "+records.size+"件";
@@ -85,7 +92,11 @@ async function loadList(epoch=generation){
  display();
 }
 E("login").onclick=async()=>{
-  if(busy)return;busy=true;controls();
+  if(busy)return;
+  const uid=fresh.currentUser?.uid;
+  if(refreshNeeded&&picked&&uid)resumeChoice={uid,date:picked};
+  else if(uid&&resumeChoice?.uid!==uid)resumeChoice=null;
+  busy=true;controls();
   try{if(fresh.currentUser)await signOut(fresh);await signInWithPopup(fresh,provider());}
   catch(e){if(e.code==="auth/multi-factor-auth-required"){
     const m=getMultiFactorResolver(fresh,e);
@@ -94,6 +105,7 @@ E("login").onclick=async()=>{
   }if(!challenge)E("status").textContent="ログインを完了できませんでした。";}
   finally{busy=false;controls();if(challenge)E("code").focus();}
 };
+E("relogin").onclick=E("login").onclick;
 E("mfa").onsubmit=async e=>{
   e.preventDefault();if(busy||!challenge||!/^\d{6}$/.test(E("code").value))return;
   busy=true;const {m,hint}=challenge;const code=E("code").value;E("code").value="";controls();
@@ -103,7 +115,7 @@ E("mfa").onsubmit=async e=>{
 };
 E("code").addEventListener("input",()=>{if(/^\d{6}$/.test(E("code").value)) E("mfa").requestSubmit()});
 E("logout").onclick=async()=>{
- busy=true;generation++;challenge=null;dataset=null;picked=null;signed=false;refreshNeeded=false;E("code").value="";E("status").textContent="";display();
+ busy=true;generation++;challenge=null;dataset=null;picked=null;resumeChoice=null;signed=false;refreshNeeded=false;E("code").value="";E("status").textContent="";display();
  try{await signOut(fresh)}finally{busy=false;controls()}
 };
 async function finishSave(epoch){
@@ -127,7 +139,7 @@ async function finishSave(epoch){
 for(const assignee of Object.keys(names))E(assignee).onclick=async()=>{
  if(!picked||busy||!dataset)return;
  const date=picked, epoch=generation;let saved=false;
- busy=true;controls();E("status").textContent="";
+ busy=true;E("status").textContent="依頼を記録中…";controls();
  try{
   const r=await newApi({action:"schedule-add",script:"backup-check",date,assignee});
   if(epoch!==generation)return;
@@ -144,7 +156,12 @@ for(const assignee of Object.keys(names))E(assignee).onclick=async()=>{
 onAuthStateChanged(fresh,async user=>{
  const epoch=++generation;dataset=null;picked=null;signed=!!user;display();
  if(!user)return;
- try{await loadList(epoch);if(epoch===generation){refreshNeeded=false;E("status").textContent="";controls()}}
+ if(resumeChoice&&resumeChoice.uid!==user.uid)resumeChoice=null;
+ try{await loadList(epoch);if(epoch===generation){
+  const restored=restoreChoice(resumeChoice,user,dataset);resumeChoice=null;refreshNeeded=false;
+  if(restored){picked=restored;E("status").textContent="選んだ日付を復元しました。担当を選んで依頼してください。";display();}
+  else{E("status").textContent="";controls();}
+ }}
  catch(e){if(epoch===generation){refreshNeeded=true;E("status").textContent=message(e);controls()}}
 });
 controls();
