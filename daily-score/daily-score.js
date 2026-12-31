@@ -24,7 +24,7 @@ const E=id=>document.getElementById(id);
 const pointsButtons=[...document.querySelectorAll("[data-points]")];
 const localDay=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
 E("day").value=localDay;E("month").value=localDay.slice(0,7);
-let score=null,pending=null,busy=false,challenge=null,epoch=0,editing=null,legacyNeedsLogin=false;
+let score=null,pending=null,busy=false,challenge=null,epoch=0,editing=null,legacyNeedsLogin=false,freshNeedsLogin=false;
 const customPoints=E("custom-points");
 function customScore(text){
   const value=text.trim();
@@ -72,9 +72,20 @@ async function legacyToken(expectedUid=null){
     return t.token;
   }catch(e){legacyNeedsLogin=true;throw new RequestError(403,"legacy_login");}
 }
+function isFreshAuthFailure(e){
+  return e.status===401||["login","recent_auth_required","forbidden","auth/user-token-expired","auth/user-disabled","auth/invalid-user-token"].includes(e.code);
+}
 async function newApi(p){
-  const {token}=await newer();
-  return req(endpoint,token,{method:"POST",body:JSON.stringify(p)});
+  const startingUser=fresh.currentUser;
+  try{
+    const {token}=await newer();
+    const result=await req(endpoint,token,{method:"POST",body:JSON.stringify(p)});
+    if(fresh.currentUser===startingUser)freshNeedsLogin=false;
+    return result;
+  }catch(e){
+    if(fresh.currentUser===startingUser&&isFreshAuthFailure(e))freshNeedsLogin=true;
+    throw e;
+  }
 }
 async function readOld(day,expectedUid=null){
   const q=new URLSearchParams({"mask.fieldPaths":"score"});
@@ -102,7 +113,8 @@ function requiresLegacyForInput(writer,points,pending){
 }
 function controls(){
   const signed=!!fresh.currentUser;
-  E("login").hidden=signed&&!pending;
+  E("login").hidden=signed&&!pending&&!freshNeedsLogin;
+  E("login").textContent=signed?"Google と6桁で再ログイン":"Google と6桁でログイン";
   E("login").disabled=busy||!!challenge; E("mfa").hidden=!challenge;
   const oldAuth=matchingOldAuth();
   const typed=customScore(customPoints.value),points=typed===null?score:typed;
@@ -114,7 +126,10 @@ function controls(){
   E("logout").hidden=!signed&&!legacy.currentUser;E("logout").disabled=busy;
   E("retry").hidden=!pending;E("retry").disabled=busy;
   E("discard").hidden=!pending;E("discard").disabled=busy;E("save").disabled=busy||!!pending;
-  customPoints.disabled=busy||!!pending;
+  const locked=busy||!!pending;
+  customPoints.disabled=locked;
+  for(const id of ["day","writer","category"])E(id).disabled=locked;
+  E("note").readOnly=locked;
   for(const b of pointsButtons)b.disabled=busy||!!pending;
 }
 E("login").onclick=async()=>{
@@ -141,7 +156,7 @@ E("legacy-login").onclick=async()=>{
   }catch(e){await signOut(legacy);E("status").textContent=linkText(e);}finally{busy=false;controls();}
 };
 E("logout").onclick=async()=>{
-  busy=true;epoch++;pending=null;challenge=null;legacyNeedsLogin=false;E("note").value="";E("code").value="";
+  busy=true;epoch++;pending=null;challenge=null;legacyNeedsLogin=false;freshNeedsLogin=false;E("note").value="";E("code").value="";
   score=null;editing=null;customPoints.value="";customPoints.setCustomValidity("");renderScores();
   E("result").textContent="";E("records").replaceChildren();E("content").hidden=true;E("history").hidden=true;controls();
   try{await Promise.all([signOut(fresh),signOut(legacy)]);}finally{busy=false;controls();}
@@ -164,6 +179,7 @@ async function show(){
     E("history-status").textContent=list.length?list.length+"件":"この月はまだ記録がありません";
     E("content").hidden=false;E("history").hidden=false;E("status").textContent="";
   }catch(e){if(gen===epoch)E("status").textContent=linkText(e);}
+  finally{if(gen===epoch)controls();}
 }
 function loadRecord(r){
   if(busy||pending)return;
@@ -226,7 +242,7 @@ async function perform(){
 }
 E("form").onsubmit=async e=>{
   e.preventDefault();if(busy||pending)return;
-  const day=E("day").value, who=E("writer").value, note=E("note").value.trim();
+  const day=E("day").value, who=E("writer").value, note=E("note").value.trim(),category=E("category").value;
   const typed=customScore(customPoints.value),points=typed===null?score:typed;
   if(Number.isNaN(points)){
     customPoints.setCustomValidity("0〜120の整数を入力してください。");
@@ -251,7 +267,7 @@ E("form").onsubmit=async e=>{
     if((current||(previousPoints!==null&&previousPoints!==points))&&!window.confirm(day+" の既存の記録を更新しますか？"+warning))return;
     assertPendingOwner(ownerUid);
     pending={ownerUid,oldNeeded,oldUid,oldTime:previous?.updateTime??null,record:{action:"hibi-save",date:day,points,
-      category:E("category").value,note,writer:who,requestId:crypto.randomUUID(),expected:current?.requestId??null}};
+      category,note,writer:who,requestId:crypto.randomUUID(),expected:current?.requestId??null}};
     await perform();
   }catch(e){E("result").textContent="書き込みは開始していません。"+linkText(e);}
   finally{busy=false;controls();}
