@@ -8,7 +8,7 @@ const fresh=initializeAuth(initializeApp({
   authDomain: "sawa-roreki.firebaseapp.com",
   projectId: "sawa-roreki",
   appId: "1:745419768759:web:cc63690386424c42cd1e32"
-},"a2-schedule"),settings);
+},"a2-daily-score"),settings);
 const E=id=>document.getElementById(id);
 const endpoint="https://asia-northeast2-sawa-roreki.cloudfunctions.net/sawa-owner-csv";
 class RequestError extends Error {constructor(status,code){super(code);this.status=status;this.code=code}}
