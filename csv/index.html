@@ -20,7 +20,17 @@ body{font:1rem/1.6 system-ui,sans-serif;background:#f4f2e9;color:#163d38;margin:
 @media(max-width:620px){.material-lanes{grid-template-columns:1fr}.material-card{padding:.65rem}}
 .material-area-links{display:flex;gap:.4rem .8rem;flex-wrap:wrap;margin:.65rem 0;font-size:.85rem}.material-area-links a{color:#194d47}.material-area{padding-top:.35rem;border-top:1px solid #cfe1d4}.material-area h4{scroll-margin-top:.6rem}
 .material-branch{margin:.75rem 0;padding:.5rem .65rem;background:#f8f4e6;border-left:3px solid #927543;border-radius:.3rem}.material-branch summary{cursor:pointer;font-weight:650}.material-branch p{margin:.45rem 0 .1rem;font-size:.9rem}
-</style></head><body><main>
+</style><style id="a2-common-theme">
+/* W-38: トップの生成り色と深緑を共通に。各画面の配置・操作固有の指定を残す。 */
+:root, body { background-color: #f1f0e7; color: #1e3935; }
+h1 { font-family: Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 500; }
+nav a, main > a:first-child { color: #1e3935; text-underline-offset: .2em; }
+nav a::after { content: none; }
+/* 個々の操作ボタンの明示色や状態は優先。未指定の場合だけ共通の見た目。 */
+:where(button) { font-family: inherit; color: #1e3935; background-color: #fffdf5; border: 1px solid #607b71; border-radius: .25rem; min-height: 44px; }
+:where(button):focus-visible { outline: 3px solid #006b5a; outline-offset: 2px; }
+</style>
+</head><body><main>
 <a href="../">トップ</a><h1>資料</h1>
 <button id="start" type="button" disabled>Google と6桁でログイン</button>
 <button id="logout" type="button" hidden>ログアウト</button>
