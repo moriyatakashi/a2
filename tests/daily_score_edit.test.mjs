@@ -10,7 +10,7 @@ function harness({initialScore=null,busy=false,pending=null,allow=true}={}){
  const E=id=>fields[id];let calls=0;
  const window={confirm(){calls++;return allow}};
  const body=src.slice(src.indexOf("function loadRecord(r){"),src.indexOf('E("day").addEventListener("change"'));
- const make=new Function("E","customPoints","pointsButtons","window","busy","pending","initialScore",body+";let score=initialScore,editing=null;function renderScores(){};return {loadRecord,read:()=>({score,editing})};");
+ const make=new Function("E","customPoints","pointsButtons","window","busy","pending","initialScore",body+";let score=initialScore,editing=null;function renderScores(){};function controls(){};return {loadRecord,read:()=>({score,editing})};");
  return {...make(E,customPoints,pointsButtons,window,busy,pending,initialScore),fields,customPoints,calls:()=>calls};
 }
 const record={date:"2027-01-01",writer:"owner",category:"private",note:"架空の出来事",points:85,requestId:"fake-1"};
@@ -22,4 +22,4 @@ test("任意点数の0と87と未入力、代理記録を正確に扱う",()=>{
 });
 test("未保存の入力は確認し、キャンセル時は保持する",()=>{const h=harness({initialScore:90,allow:false});h.fields.note.value="途中";h.loadRecord(record);assert.equal(h.calls(),1);assert.equal(h.read().score,90);assert.equal(h.fields.note.value,"途中");assert.equal(h.read().editing,null)});
 test("保存中・再試行待ちには読み込みを許可しない",()=>{for(const options of [{busy:true},{pending:{}}]){const h=harness(options);h.loadRecord(record);assert.equal(h.read().editing,null);assert.equal(h.fields.day.value,"");}});
-test("編集ボタン・競合拒否・消去前の警告・キャッシュ更新",()=>{assert.match(src,/edit\.textContent="この記録を編集"/);assert.ok(src.includes('current?.requestId!==editing.requestId'));assert.ok(src.indexOf('current?.requestId!==editing.requestId')<src.indexOf("const previous=oldNeeded?"));assert.ok(src.includes("新の日々記録から現在の"));assert.match(html,/daily-score\.js\?v=old-session-reuse-20270101/);});
+test("編集ボタン・競合拒否・消去前の警告・キャッシュ更新",()=>{assert.match(src,/edit\.textContent="この記録を編集"/);assert.ok(src.includes('current?.requestId!==editing.requestId'));assert.ok(src.indexOf('current?.requestId!==editing.requestId')<src.indexOf("const previous=oldNeeded?"));assert.ok(src.includes("新の日々記録から現在の"));assert.match(html,/daily-score\.js\?v=legacy-only-when-needed-20270101/);});
