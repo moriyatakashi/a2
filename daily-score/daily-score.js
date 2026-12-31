@@ -176,15 +176,19 @@ for(const b of pointsButtons)b.onclick=()=>{
   renderScores();
   if(score!==null&&score!==85)E("details").open=true;
 };
+function assertPendingOwner(uid){
+  if(typeof uid!=="string"||!uid||fresh.currentUser?.uid!==uid)throw new RequestError(403,"login");
+}
 async function perform(){
   const p=pending;if(!p)return;
   try{
+    assertPendingOwner(p.ownerUid);
     if(!p.newDone){
       const saved=await newApi(p.record);
       if(saved.record?.requestId!==p.record.requestId)throw new RequestError(503,"unverified_response");
       p.newDone=true;
     }
-    if(p.oldNeeded&&!p.oldDone){await writeOld(p);p.oldDone=true;}
+    if(p.oldNeeded&&!p.oldDone){assertPendingOwner(p.ownerUid);await writeOld(p);p.oldDone=true;}
     E("result").textContent="新：保存済み ／ 旧："+(p.oldNeeded?"保存済み":"対象外");
     pending=null;editing=null;
     E("note").value="";E("category").value="";score=null;customPoints.value="";customPoints.setCustomValidity("");renderScores();
@@ -203,6 +207,8 @@ E("form").onsubmit=async e=>{
   }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||(points===null&&!note))return;
   busy=true;controls();try{
+    const ownerUid=fresh.currentUser?.uid;
+    assertPendingOwner(ownerUid);
     const oldNeeded=who==="owner"&&points!==null;
     const list=await records(day.slice(0,7)), current=list.find(r=>r.date===day);
     if(editing?.date===day&&current?.requestId!==editing.requestId){
@@ -214,7 +220,8 @@ E("form").onsubmit=async e=>{
     const removed=[current?.note&&!note?"出来事":"",current?.points!=null&&points===null?"点数":""].filter(Boolean);
     const warning=removed.length?"（新の日々記録から現在の"+removed.join("・")+"が消えます）":"";
     if((current||(previousPoints!==null&&previousPoints!==points))&&!window.confirm(day+" の既存の記録を更新しますか？"+warning))return;
-    pending={oldNeeded,oldTime:previous?.updateTime??null,record:{action:"hibi-save",date:day,points,
+    assertPendingOwner(ownerUid);
+    pending={ownerUid,oldNeeded,oldTime:previous?.updateTime??null,record:{action:"hibi-save",date:day,points,
       category:E("category").value,note,writer:who,requestId:crypto.randomUUID(),expected:current?.requestId??null}};
     await perform();
   }catch(e){E("result").textContent="書き込みは開始していません。"+linkText(e);}
