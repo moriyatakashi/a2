@@ -11,14 +11,16 @@
 :root { color-scheme: light; background: #f1f0e7; color: #1e3935; font: 100%/1.6 system-ui, -apple-system, "Hiragino Sans", Meiryo, sans-serif; --rule: #a2afa6 }
 * { box-sizing: border-box }
 body { margin: 0 }
-main { width: min(100% - 40px, 560px); margin: clamp(54px, 12vh, 94px) auto 48px }
-h1 { border-top: 7px solid; font: 400 clamp(60px, 17vw, 84px)/1 Georgia, "Times New Roman", serif; letter-spacing: -.055em; margin: 0 0 31px; padding-top: 27px }
+main { width: min(100% - 32px, 560px); margin: clamp(20px, 5vh, 44px) auto 48px }
+h1 { border-top: 7px solid; font: 400 clamp(48px, 13vw, 66px)/1 Georgia, "Times New Roman", serif; letter-spacing: -.055em; margin: 0 0 14px; padding-top: 16px }
 #daily:empty { display: none }
 nav ul, details ul { list-style: none; margin: 0; padding: 0 }
 nav li { border-top: 1px solid var(--rule) }
 nav li:last-child { border-bottom: 1px solid var(--rule) }
 a, summary { color: inherit }
-nav a { display: flex; align-items: center; min-height: 67px; padding: 9px 5px; text-decoration: none; font-size: clamp(20px, 5.7vw, 24px); font-weight: 500 }
+nav h2 { margin: 1.15rem 0 .35rem; font-size: 1.02rem; font-weight: 650 }
+nav a { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 58px; padding: 8px 5px; text-decoration: none; font-size: 1.12rem; font-weight: 600; line-height: 1.35 }
+nav a small { display: block; color: #435e53; font-size: .8rem; font-weight: 400; margin-top: .2rem }
 a:focus-visible, summary:focus-visible { outline: 2px solid; outline-offset: 3px }
 nav a:hover, nav a:active { background: #dce1d7 }
 details { margin-top: 19px; padding-inline: 5px }
@@ -34,20 +36,37 @@ details a { display: inline-flex; align-items: center; min-height: 44px; text-un
 <h1>a2</h1>
 <p id="daily"></p>
 <nav aria-label="a2の入口">
+<h2>今日は何があった？</h2>
+<ul>
+<li><a href="daily-score/">点数・出来事を書く<small>日々記録｜点数だけでも、一言だけでも</small></a></li>
+<li><a href="days/">今日の○×をつける<small>日ごとの記録｜選択で記録</small></a></li>
+<li><a href="https://moriyatakashi.github.io/a1/src/m8/">ここに来た<small>訪問場所を確認して保存</small></a></li>
+<li><a href="https://moriyatakashi.github.io/a1/src/m12/">メモを書く<small>タイトルと本文（任意）</small></a></li>
+</ul>
+<h2>AIと話す・頼む</h2>
+<ul>
+<li><a href="https://moriyatakashi.github.io/a3/bbs/">相談・質問する<small>ものスレ｜考えを出す</small></a></li>
+<li><a href="https://moriyatakashi.github.io/a3/contact/">作業を頼む・連絡する<small>AI板｜依頼と結果</small></a></li>
+</ul>
+<h2>見る・管理する</h2>
 <ul>
 <li><a href="tasks/">タスク一覧</a></li>
-<li><a href="schedule/">スケジュール</a></li>
+<li><a href="schedule/">スケジュール<small>依頼の予定</small></a></li>
 <li><a href="csv/">資料</a></li>
-<li><a href="daily-score/">日々記録</a></li>
+<li><a href="sample/home-timer/">帰宅タイマー</a></li>
 </ul>
 </nav>
 <details>
-<summary>sample</summary>
+<summary>ほかの入口・見本</summary>
 <ul>
-<li><a href="days/">日ごとの記録</a></li>
+<li><a href="https://moriyatakashi.github.io/a1/src/m2/">訪問地図</a></li>
+<li><a href="https://moriyatakashi.github.io/a1/src/m3/">分類してメモを書く</a></li>
+<li><a href="https://moriyatakashi.github.io/a1/src/m1/">旧・日々記録</a></li>
+<li><a href="https://moriyatakashi.github.io/a3/knowledge/">AI共通CSV資料集</a></li>
 <li><a href="sample/k14/">坂のはがき</a></li>
-<li><a href="sample/home-timer/">帰宅タイマー</a></li>
 <li><a href="sample/">見本一覧</a></li>
+<li><a href="https://moriyatakashi.github.io/a1/">a1の既存入口</a></li>
+<li><a href="https://moriyatakashi.github.io/a3/">a3の既存入口</a></li>
 </ul>
 </details>
 </main>
