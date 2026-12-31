@@ -97,13 +97,19 @@ function linkText(e){if(e.code==="recent_auth_required")return "新の保存に�
   if(e.code==="legacy_login")return "旧の日々記録に同じGoogleアカウントでログインしてください。";
   if(e.status===409||e.code==="old_changed")return "別の入力で更新されました。読み直して確認してください。";
   return "通信または認証を確認してください。";}
+function requiresLegacyForInput(writer,points,pending){
+  return pending ? pending.oldNeeded===true&&!pending.oldDone : writer==="owner"&&Number.isInteger(points);
+}
 function controls(){
   const signed=!!fresh.currentUser;
   E("login").hidden=signed&&!pending;
   E("login").disabled=busy||!!challenge; E("mfa").hidden=!challenge;
   const oldAuth=matchingOldAuth();
-  E("legacy-login").hidden=!signed||(!legacyNeedsLogin&&!!oldAuth);E("legacy-login").disabled=busy;
-  E("legacy-session").hidden=!signed||!oldAuth||legacyNeedsLogin;
+  const typed=customScore(customPoints.value),points=typed===null?score:typed;
+  const oldNeeded=requiresLegacyForInput(E("writer").value,points,pending);
+  E("legacy-help").hidden=!signed||!oldNeeded;
+  E("legacy-login").hidden=!signed||!oldNeeded||(!legacyNeedsLogin&&!!oldAuth);E("legacy-login").disabled=busy;
+  E("legacy-session").hidden=!signed||!oldNeeded||!oldAuth||legacyNeedsLogin;
   E("legacy-session").textContent=oldAuth===sharedLegacy?"旧記録：a1のログインを利用（保存時に確認）":"旧記録：専用ログイン済み（保存時に確認）";
   E("logout").hidden=!signed&&!legacy.currentUser;E("logout").disabled=busy;
   E("retry").hidden=!pending;E("retry").disabled=busy;
@@ -175,9 +181,11 @@ function loadRecord(r){
   E("details").open=!!(r.note||r.category);
   editing={date:r.date,requestId:r.requestId};
   E("result").textContent="既存の記録を読み込みました。変更してから記録してください。";
+  controls();
   E("form").scrollIntoView({block:"start"});
 }
 E("day").addEventListener("change",()=>{editing=null;});
+E("writer").addEventListener("change",controls);
 function renderScores(){
   for(const k of pointsButtons)k.setAttribute("aria-pressed",String(Number(k.dataset.points)===score));
 }
@@ -185,6 +193,7 @@ customPoints.oninput=()=>{
   score=null;
   renderScores();
   customPoints.setCustomValidity("");
+  controls();
 };
 for(const b of pointsButtons)b.onclick=()=>{
   if(busy||pending)return;
@@ -192,6 +201,7 @@ for(const b of pointsButtons)b.onclick=()=>{
   customPoints.value="";customPoints.setCustomValidity("");
   renderScores();
   if(score!==null&&score!==85)E("details").open=true;
+  controls();
 };
 function assertPendingOwner(uid){
   if(typeof uid!=="string"||!uid||fresh.currentUser?.uid!==uid)throw new RequestError(403,"login");
@@ -226,14 +236,14 @@ E("form").onsubmit=async e=>{
   busy=true;controls();try{
     const ownerUid=fresh.currentUser?.uid;
     assertPendingOwner(ownerUid);
-    const oldNeeded=who==="owner"&&points!==null;
+    const oldNeeded=requiresLegacyForInput(who,points,null);
+    const oldUid=oldNeeded?matchingOldAuth()?.currentUser?.uid:null;
+    if(oldNeeded&&!oldUid){legacyNeedsLogin=true;throw new RequestError(403,"legacy_login");}
     const list=await records(day.slice(0,7)), current=list.find(r=>r.date===day);
     if(editing?.date===day&&current?.requestId!==editing.requestId){
       E("result").textContent="別の入力で更新されました。月の記録からもう一度読み込んでください。";
       await show();return;
     }
-    const oldUid=oldNeeded?matchingOldAuth()?.currentUser?.uid:null;
-    if(oldNeeded&&!oldUid){legacyNeedsLogin=true;throw new RequestError(403,"legacy_login");}
     const previous=oldNeeded?await readOld(day,oldUid):null;
     const previousPoints=readOldPoints(previous);
     const removed=[current?.note&&!note?"出来事":"",current?.points!=null&&points===null?"点数":""].filter(Boolean);

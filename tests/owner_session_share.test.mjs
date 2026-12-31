@@ -87,3 +87,28 @@ test("a1共用枠のログイン・ログアウトを勝手に操作しない。
   assert.match(daily,/legacyToken\(p.oldUid\),\{method:"PATCH"/);
   assert.match(daily,/pending=\{ownerUid,oldNeeded,oldUid,/);
 });
+
+test("旧ログインは本人点数または旧保存が未完の再試行だけで必要",()=>{
+  const code=daily.slice(daily.indexOf("function requiresLegacyForInput("),daily.indexOf("function controls(){"));
+  const needs=new Function(code+";return requiresLegacyForInput;")();
+  for(const p of [0,75,85,120])assert.equal(needs("owner",p,null),true);
+  for(const p of [null,NaN,undefined])assert.equal(needs("owner",p,null),false);
+  for(const writer of ["koma","suma"])assert.equal(needs(writer,85,null),false);
+  assert.equal(needs("owner",null,{oldNeeded:true,oldDone:false}),true);
+  assert.equal(needs("owner",85,{oldNeeded:true,oldDone:true}),false);
+  assert.equal(needs("owner",85,{oldNeeded:false,oldDone:false}),false);
+});
+test("旧ログインをフォームの保存前に表示する。フォームを誤送信しない",()=>{
+  const html=read("daily-score/index.html");
+  const start=html.indexOf('<form id="form">'),login=html.indexOf('id="legacy-login"'),save=html.indexOf('id="save"');
+  assert.ok(start<login&&login<save);
+  assert.match(html,/<button type="button" id="legacy-login" hidden>/);
+  assert.match(daily,/E\("legacy-login"\)\.hidden=!signed\|\|!oldNeeded/);
+  assert.match(daily,/E\("writer"\)\.addEventListener\("change",controls\)/);
+});
+test("旧認証が必要なのに未ログインなら月履歴の先行読取もしない。競合・UID固定は維持",()=>{
+  const code=daily.slice(daily.indexOf('E("form").onsubmit'),daily.indexOf('E("retry").onclick'));
+  assert.ok(code.indexOf('if(oldNeeded&&!oldUid)')<code.indexOf('await records('));
+  assert.ok(code.indexOf('current?.requestId!==editing.requestId')<code.indexOf('await readOld(day,oldUid)'));
+  assert.match(code,/pending=\{ownerUid,oldNeeded,oldUid,/);
+});
