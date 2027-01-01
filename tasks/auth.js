@@ -21,12 +21,13 @@ provider.setCustomParameters({prompt:"select_account"});
 
 const el = id => document.getElementById(id);
 const start = el("start"), logout = el("logout"), factor = el("factor"), code = el("code");
-let generation = 0, timer, challenge = null, busy = false, active = true, blockedUser = null;
+let generation = 0, timer, challenge = null, busy = false, active = true, blockedUser = null, reading = false, leaving = false;
 
 const taskTable = bindTable(el("rows"), el("show-done"));
 
 function clearRows() {
   generation++;
+  reading = false;
   clearTimeout(timer);
   el("list").hidden = true;
   taskTable.clear();
@@ -36,6 +37,8 @@ function controls() {
   start.disabled = busy || !!challenge || (!!auth.currentUser && !needsLogin);
   start.textContent = needsLogin ? "Google と6桁で共通再ログイン" : "Google と6桁でログイン";
   logout.hidden = !auth.currentUser;
+  el("reopen-list").hidden = !auth.currentUser || needsLogin;
+  el("reopen-list").disabled = busy || !!challenge || reading || leaving;
   factor.hidden = !challenge;
   for (const button of factor.querySelectorAll("button")) button.disabled = busy;
 }
@@ -48,22 +51,27 @@ function blockSession(user) {
   controls();
 }
 async function leave() {
+  if (leaving) return;
+  leaving = true;
   blockedUser = null;
   clearRows();
   challenge = null;
   code.value = "";
+  controls();
   try {
     await signOut(auth);
     message("ログアウトしました。");
   } catch {
     message("ログアウトを完了できません。もう一度ログアウトしてください。");
+  } finally {
+    leaving = false;
+    controls();
   }
-  controls();
 }
 async function refresh() {
   clearRows();
   controls();
-  if (!active || document.hidden || busy) return;
+  if (!active || document.hidden || busy || leaving) return;
   const user = auth.currentUser;
   if (!user) {
     if (!challenge) message("Google と6桁でログインしてください。");
@@ -71,6 +79,8 @@ async function refresh() {
   }
   if (blockedUser === user) return;
   const id = generation;
+  reading = true;
+  controls();
   const current = () => generation === id && auth.currentUser === user;
   async function valid(result) {
     const claims = result.claims;
@@ -107,9 +117,12 @@ async function refresh() {
       if (["auth/user-token-expired","auth/user-disabled","auth/invalid-user-token"].includes(error?.code)) blockSession(user);
       else {
         clearRows();
-        message("通信に失敗しました。ページを開き直して記録を確認してください。");
+        message("通信に失敗しました。「一覧を読み直す」で確認してください。");
+        controls();
       }
     }
+  } finally {
+    if (current()) { reading = false; controls(); }
   }
 }
 start.addEventListener("click", async () => {
@@ -165,8 +178,13 @@ el("cancel").addEventListener("click", () => {
 });
 el("close-list").addEventListener("click", () => {
   clearRows();
+  controls();
   message("一覧を閉じました。");
-  logout.focus();
+  el("reopen-list").focus();
+});
+el("reopen-list").addEventListener("click", async () => {
+  if (!auth.currentUser || blockedUser === auth.currentUser || busy || challenge || reading || leaving) return;
+  await refresh();
 });
 logout.addEventListener("click", leave);
 window.addEventListener("pagehide", () => { active = false; clearRows(); });
