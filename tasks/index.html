@@ -53,7 +53,7 @@ nav a::after { content: none; }
 <h1>タスク一覧</h1>
 <p>一覧には番号・題名・担当・状態が表示されます。</p>
 <button id="start" type="button" disabled>Google と6桁でログイン</button>
-<button id="logout" type="button" hidden>ログアウト</button>
+<button id="logout" type="button" hidden>本人ログアウト（日々記録・予定・タスク一覧）</button>
 <form id="factor" hidden>
 <label for="code">認証アプリの6桁</label>
 <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
@@ -62,5 +62,5 @@ nav a::after { content: none; }
 </form>
 <section id="list" hidden aria-labelledby="list-title"><h2 id="list-title">タスク</h2><label><input type="checkbox" id="show-done"> 済も出す</label><table><thead><tr><th scope="col">番号</th><th scope="col">題名</th><th scope="col">担当</th><th scope="col">状態</th></tr></thead><tbody id="rows"></tbody></table><button id="close-list" type="button">閉じる</button></section>
 <p id="status" role="status">ログイン機能を読み込んでいます。ボタンが有効にならない場合はSafariで開き直してください。</p>
-</main><script type="module" src="./auth.js?v=k3-material-1"></script></body>
+</main><script type="module" src="./auth.js?v=owner-task-session-20270101"></script></body>
 </html>

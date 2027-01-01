@@ -11,7 +11,7 @@ const app = initializeApp({
   authDomain: "sawa-roreki.firebaseapp.com",
   projectId: "sawa-roreki",
   appId: "1:745419768759:web:cc63690386424c42cd1e32"
-}, "a2-tasks");
+}, "a2-daily-score");
 const auth = initializeAuth(app, {
   persistence: browserLocalPersistence,
   popupRedirectResolver: browserPopupRedirectResolver
@@ -21,7 +21,7 @@ provider.setCustomParameters({prompt:"select_account"});
 
 const el = id => document.getElementById(id);
 const start = el("start"), logout = el("logout"), factor = el("factor"), code = el("code");
-let generation = 0, timer, challenge = null, busy = false, active = true;
+let generation = 0, timer, challenge = null, busy = false, active = true, blockedUser = null;
 
 const taskTable = bindTable(el("rows"), el("show-done"));
 
@@ -32,13 +32,23 @@ function clearRows() {
   taskTable.clear();
 }
 function controls() {
-  start.disabled = busy || !!challenge || !!auth.currentUser;
+  const needsLogin = !!auth.currentUser && blockedUser === auth.currentUser;
+  start.disabled = busy || !!challenge || (!!auth.currentUser && !needsLogin);
+  start.textContent = needsLogin ? "Google と6桁で共通再ログイン" : "Google と6桁でログイン";
   logout.hidden = !auth.currentUser;
   factor.hidden = !challenge;
   for (const button of factor.querySelectorAll("button")) button.disabled = busy;
 }
 function message(text) { el("status").textContent = text; }
+function blockSession(user) {
+  if (auth.currentUser !== user) return;
+  blockedUser = user;
+  clearRows();
+  message("一覧の本人確認ができません。必要なら共通再ログインしてください。");
+  controls();
+}
 async function leave() {
+  blockedUser = null;
   clearRows();
   challenge = null;
   code.value = "";
@@ -59,6 +69,7 @@ async function refresh() {
     if (!challenge) message("Google と6桁でログインしてください。");
     return;
   }
+  if (blockedUser === user) return;
   const id = generation;
   const current = () => generation === id && auth.currentUser === user;
   async function valid(result) {
@@ -67,7 +78,7 @@ async function refresh() {
     if (!Number.isFinite(expires) || expires <= Date.now() || keepState(claims.auth_time, Math.floor(Date.now()/1000)) !== "keep" ||
         claims.firebase?.sign_in_provider !== "google.com" ||
         claims.firebase?.sign_in_second_factor !== "totp") {
-      await leave();
+      blockSession(user);
       return false;
     }
     clearTimeout(timer);
@@ -82,7 +93,7 @@ async function refresh() {
     const response = await fetch(ENDPOINT, {headers: {Authorization: "Bearer " + result.token},
       cache: "no-store", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(10000)});
     if (!current()) return;
-    if (response.status === 401 || response.status === 403) { await leave(); return; }
+    if (response.status === 401 || response.status === 403) { blockSession(user); return; }
     if (!response.ok) throw new Error();
     const tasks = parseTasks(await response.json());
     if (!tasks) throw new Error();
@@ -91,18 +102,24 @@ async function refresh() {
     taskTable.show(rowsFor(tasks), {presorted: true, details: detailsFor(tasks), showSaved: true});
     el("list").hidden = !tasks.length;
     message(tasks.length ? "一覧を表示しています。" : "やりとりは0件です。");
-  } catch {
+  } catch (error) {
     if (current()) {
-      clearRows();
-      message("通信に失敗しました。ページを開き直して記録を確認してください。");
+      if (["auth/user-token-expired","auth/user-disabled","auth/invalid-user-token"].includes(error?.code)) blockSession(user);
+      else {
+        clearRows();
+        message("通信に失敗しました。ページを開き直して記録を確認してください。");
+      }
     }
   }
 }
 start.addEventListener("click", async () => {
-  if (busy || challenge || auth.currentUser) return;
+  if (busy || challenge || (auth.currentUser && auth.currentUser !== blockedUser)) return;
   busy = true;
   controls();
   try {
+    // 共通セッションの切替は本人が再ログインを押した時だけ。
+    if (auth.currentUser) await signOut(auth);
+    blockedUser = null;
     await signInWithPopup(auth, provider);
     await leave();
     message("認証アプリの6桁が必要です。");
