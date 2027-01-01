@@ -45,7 +45,7 @@ button:focus-visible{outline:3px solid #297d69;outline-offset:3px}button[hidden]
  <button id="disconnect" type="button" hidden>PC連動をやめる</button>
  <form id="challenge" hidden><label for="code">認証アプリの6桁</label>
   <input id="code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}">
-  <button type="submit">確認</button>
+  <button type="submit">確認</button> <button id="cancelLink" type="button">取り消す</button>
  </form>
  <p id="syncStatus" role="status">この端末のみ</p>
 </section>
@@ -57,8 +57,10 @@ const el=id=>document.getElementById(id);
 const sets=[5,15].map(minutes=>({minutes,end:null,done:false,runId:null,own:false}));
 let first=null,handle=null,ctx=null,activeTones=new Set(),lastBeep=-Infinity;
 let api=null, synced=false, linking=false, pending=false, reading=false, challenge=null;
-let revision=-1, offset=0, owned=new Set(), lastReadOk=false;
-const authModule=import('./sync.mjs?v=1').then(async m=>{await m.ready;api=m;return m}).catch(()=>null);
+let revision=-1, offset=0, owned=new Set(), lastReadOk=false, authLoading=true;
+const authModule=import('./sync.mjs?v=1').then(async m=>{await m.ready;api=m;return m}).catch(()=>null).finally(()=>{
+ authLoading=false;if(!api)syncStatus('PC連動の準備ができませんでした。この端末のみのタイマーは使えます。');controls();
+});
 function stamp(seconds){const mins=Math.floor(seconds/60),secs=seconds%60;return String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0')}
 function say(text,done=false){el('status').textContent=text;el('status').className=done?'status complete':'status'}
 function syncStatus(text){el('syncStatus').textContent=text}
@@ -66,12 +68,14 @@ function nowMs(){return Date.now()+(synced?offset:0)}
 function controls(){
  for(const t of sets){
   const active=t.end!==null&&!t.done;
-  el('start'+t.minutes).disabled=linking||pending||active;
+  el('start'+t.minutes).disabled=linking||pending||!!challenge||active;
   el('start'+t.minutes).textContent=active?t.minutes+'分 計測中':t.done?t.minutes+'分でもう一度':t.minutes+'分で開始';
   el('row'+t.minutes).classList.toggle('done',t.done);
  }
- el('reset').hidden=first===null;el('reset').disabled=pending||linking;
- el('connect').hidden=synced;el('connect').disabled=linking;
+ el('reset').hidden=first===null;el('reset').disabled=pending||linking||!!challenge;
+ el('connect').hidden=synced;el('connect').disabled=linking||!!challenge||authLoading||!api;
+ el('connect').textContent=authLoading?'PC連動の準備中':!api?'PC連動は開き直してください':'PC連動を使う';
+ el('cancelLink').disabled=linking;
  el('disconnect').hidden=!synced;el('disconnect').disabled=pending||linking;
 }
 async function unlock(){
@@ -172,7 +176,7 @@ async function connected(){
  catch(e){synced=false;throw e}
 }
 el('connect').onclick=async()=>{
- if(linking||synced)return;
+ if(linking||synced||challenge||authLoading)return;
  if(sets.some(t=>t.end!==null&&!t.done)){syncStatus('この端末の計測中は連動に切り替えられません。');return}
  if(!api){void authModule;syncStatus('PC連動を読み込めませんでした。ページを開き直してください。');return}
  linking=true;controls();
@@ -182,6 +186,9 @@ el('connect').onclick=async()=>{
   await connected();
  }catch(e){if(e?.message==='login_required')await api.disconnect().catch(()=>{});syncStatus('連動を開始できませんでした。もう一度お試しください。')}
  finally{linking=false;controls()}
+};
+el('cancelLink').onclick=()=>{
+ if(linking||!challenge)return;challenge=null;el('code').value='';el('challenge').hidden=true;syncStatus('認証を取り消しました。この端末のみで使えます。');controls();
 };
 el('challenge').onsubmit=async e=>{
  e.preventDefault();const code=el('code').value;
@@ -198,7 +205,7 @@ el('disconnect').onclick=async()=>{
  catch{syncStatus('ログアウトを確認できませんでした。')}
 };
 for(const t of sets)el('start'+t.minutes).onclick=async()=>{
- if(linking||pending||(t.end!==null&&!t.done))return;
+ if(linking||pending||challenge||(t.end!==null&&!t.done))return;
  // Prepare audio during the tap; receiving a shared state never activates it.
  void unlock();
  if(!synced){
@@ -217,7 +224,7 @@ for(const t of sets)el('start'+t.minutes).onclick=async()=>{
 };
 el('checkSound').onclick=async()=>{if(await unlock()&&beep())say('通知音を再生しました。');else say('音を再生できませんでした。Safariでこの画面を開いたまま、もう一度お試しください。')};
 el('reset').onclick=async()=>{
- if(linking||pending)return;
+ if(linking||pending||challenge)return;
  if(!synced){clearLocal();return}
  if(!lastReadOk){await refresh();return}
  pending=true;controls();
