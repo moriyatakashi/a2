@@ -60,11 +60,11 @@ nav a::after { content: none; }
 <button id="clear-file" type="button" hidden>ファイルの選択を解除</button>
 <label>または、CSVを貼り付ける <textarea id="csv-paste" placeholder="先頭行に列名を含めて貼り付け" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea></label>
 <button id="inspect" type="button">送信して件数を確認（保存しない）</button>
-<p id="plan"></p><button id="save" type="button" hidden>確認したCSVを保存</button>
+<p id="plan"></p><button id="reauth" type="button" hidden>入力を残して6桁で再認証</button><button id="save" type="button" hidden>確認したCSVを保存</button>
 <h2>原文を行番号で読む</h2>
 <label>版（空欄なら最新版） <input id="version" type="number" min="1" max="999999"></label>
 <label>データ行番号 <input id="row" type="number" value="1" min="1" max="100"></label>
 <button id="read" type="button">表IDの行を開く</button>
 <textarea id="quote" aria-label="議論用の参照と原文" readonly></textarea>
 </section>
-</main><script type="module" src="./owner.mjs?v=csv-alias-1"></script></body></html>
+</main><script type="module" src="./owner.mjs?v=csv-reauth-draft-20270101"></script></body></html>
