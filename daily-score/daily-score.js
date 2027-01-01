@@ -162,7 +162,7 @@ E("logout").onclick=async()=>{
   try{await Promise.all([signOut(fresh),signOut(legacy)]);}finally{busy=false;controls();}
 };
 async function records(month){return (await newApi({action:"hibi-list",month})).records;}
-async function show(){
+async function show({saved=false}={}){
   const gen=++epoch, month=E("month").value;
   E("records").replaceChildren();E("content").hidden=true;E("history").hidden=true;
   if(!fresh.currentUser)return;
@@ -178,7 +178,7 @@ async function show(){
     }
     E("history-status").textContent=list.length?list.length+"件":"この月はまだ記録がありません";
     E("content").hidden=false;E("history").hidden=false;E("status").textContent="";
-  }catch(e){if(gen===epoch)E("status").textContent=linkText(e);}
+  }catch(e){if(gen===epoch)E("status").textContent=saved?"記録は保存済みです。月の一覧を読み直せませんでした。通信または認証を確認してください。":linkText(e); }
   finally{if(gen===epoch)controls();}
 }
 function loadRecord(r){
@@ -235,7 +235,7 @@ async function perform(){
     E("result").textContent="新：保存済み ／ 旧："+(p.oldNeeded?"保存済み":"対象外");
     pending=null;editing=null;
     E("note").value="";E("category").value="";score=null;customPoints.value="";customPoints.setCustomValidity("");renderScores();
-    E("month").value=p.record.date.slice(0,7);await show();
+    E("month").value=p.record.date.slice(0,7);await show({saved:true});
   }catch(e){
     E("result").textContent=(p.newDone?"新：保存済み ／ 旧：未確認。":"新：未確認 ／ 旧：書き込みなし。")+linkText(e);
   }
