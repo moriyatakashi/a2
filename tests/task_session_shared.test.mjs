@@ -8,7 +8,7 @@ function fixture({claims={auth_time:1,firebase:{sign_in_provider:"google.com",si
  const events=[],user={getIdTokenResult:async()=>{if(tokenError)throw tokenError;return {claims,expirationTime:new Date(Date.now()+3600000).toISOString(),token:"fixture"}}},auth={currentUser:user};
  const scope={el,start:el("start"),logout:el("logout"),factor:el("factor"),code:el("code"),auth,taskTable:{clear(){events.push("clear")},show(){events.push("show")}},keepState:()=> "keep",clearTimeout(){},setTimeout(){},document:{hidden:false},ENDPOINT:"fixture",fetch:async()=>{events.push("fetch");return {status,ok:status===200,json:async()=>[{id:"fixture"}]}},parseTasks:x=>x,rowsFor:x=>x,detailsFor:x=>x,signOut:async()=>{events.push("signout");auth.currentUser=null}};
  const names=Object.keys(scope);
- const run=new Function(...names,"let generation=0,timer,challenge=null,busy=false,active=true,blockedUser=null;"+code+";return {refresh,leave,blocked:()=>blockedUser};");
+ const run=new Function(...names,"let generation=0,timer,challenge=null,busy=false,active=true,blockedUser=null,reading=false,leaving=false;"+code+";return {refresh,leave,blocked:()=>blockedUser};");
  return {...run(...Object.values(scope)),el,auth,user,events};
 }
 test("日々記録と同じ有効な本人TOTPセッションでタスク一覧を読む",async()=>{
