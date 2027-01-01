@@ -29,3 +29,11 @@ test("メンテ中も新しい主要入口をすべて残す", () => {
   assert.deepEqual(primary(read("maint.html")), [expected[0], "days/", ...expected.slice(1)]);
   assert.ok(read("index.html").match(/<details>[\s\S]*?<\/details>/)?.[0].includes('href="days/"'));
 });
+
+test("見本とタイマーから入力入口に直接戻る", () => {
+  const card = read("sample/k14/index.html");
+  assert.match(card, /href="\.\.\/">sample に戻る/);
+  assert.match(card, /href="\.\.\/\.\.\/"[^>]*min-height:44px[^>]*>入力入口（a2）/);
+  const timer = read("sample/home-timer/index.html");
+  assert.match(timer, /Safariでこのページを開いている間に鳴ります。[^<]*<\/p>\s*<a href="\.\.\/\.\.\/"[^>]*min-height:44px[^>]*>タイマー終了後、入力入口（a2）へ戻る/);
+});
