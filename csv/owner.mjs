@@ -26,7 +26,7 @@ provider.setCustomParameters({prompt:"select_account"});
 const el = id => document.getElementById(id);
 const start = el("start"), factor = el("factor"), code = el("code");
 let challenge, authBusy = false, epoch = 0, edit = 0, busy = false, tables = [], plan = null;
-let active = true, sessionTimer, reauthNeeded = false;
+let active = true, sessionTimer, reauthNeeded = false, catalogRefreshNeeded = false, workspaceUser = null;
 const say = text => { el("status").textContent = text; };
 function clearPlan() { edit++; plan = null; el("plan").textContent = ""; el("save").hidden = true; }
 function clearMaterial() {
@@ -53,6 +53,8 @@ function clear() {
   epoch++;
   busy = false;
   reauthNeeded = false;
+  catalogRefreshNeeded = false;
+  workspaceUser = null;
   tables = [];
   clearPlan();
   el("workspace").hidden = true;
@@ -70,7 +72,7 @@ function controls() {
   el("reauth").hidden = !reauthNeeded || !auth.currentUser;
   el("reauth").disabled = locked;
   for (const id of ["reload","read","material-open","table-id","name","file","csv-paste","clear-file","version","row"]) el(id).disabled = locked;
-  for (const id of ["inspect","save"]) el(id).disabled = locked || reauthNeeded;
+  for (const id of ["inspect","save"]) el(id).disabled = locked || reauthNeeded || catalogRefreshNeeded;
   for (const button of el("catalog").querySelectorAll("button")) button.disabled = locked;
   for (const button of factor.querySelectorAll("button")) button.disabled = authBusy;
 }
@@ -235,7 +237,10 @@ async function run(work, writing = false) {
     } else if (current() && rejectedSession(error)) {
       await leave(writing ? "本人確認が切れました。再送せず、ログイン後に一覧を読み直してください。"
                           : "本人確認が切れました。もう一度ログインしてください。");
-    } else if (current()) say(writing ? `保存を確認できません。再送せず、一覧を読み直してください。 ${describe(error)}` : describe(error));
+    } else if (current()) {
+      if (writing) catalogRefreshNeeded = true;
+      say(writing ? `保存を確認できません。再送せず、一覧を読み直してください。 ${describe(error)}` : describe(error));
+    }
   } finally {
     if (current()) { busy = false; controls(); }
   }
@@ -248,6 +253,7 @@ async function refresh() {
     const data = await call(user);
     if (!current()) return;
     renderCatalog(data.tables);
+    workspaceUser = user;
     el("workspace").hidden = false;
     say("本人用の一覧を開きました。");
   });
@@ -285,7 +291,15 @@ function openMaterial() {
   });
 }
 el("material-open").onclick = openMaterial;
-el("reload").onclick = refresh;
+el("reload").onclick = () => run(async (user,current) => {
+  if (workspaceUser !== user) { clear(); controls(); say("本人確認が変わりました。ページを開き直してください。"); return; }
+  clearPlan();
+  const data = await call(user);
+  if (!current()) return;
+  renderCatalog(data.tables);
+  catalogRefreshNeeded = false;
+  say("最新の一覧を読み直しました。入力は残しています。保存する場合は改めて件数を確認してください。");
+});
 el("file").addEventListener("change", () => { el("clear-file").hidden = !el("file").files.length; });
 el("clear-file").onclick = () => { el("file").value = ""; el("clear-file").hidden = true; clearPlan(); };
 for (const id of ["table-id","name","file","csv-paste"]) {
@@ -293,6 +307,7 @@ for (const id of ["table-id","name","file","csv-paste"]) {
   el(id).addEventListener("change", clearPlan);
 }
 el("inspect").onclick = () => run(async (user,current) => {
+  if (catalogRefreshNeeded) return;
   if (reauthNeeded) return;
   clearPlan();
   const seq = edit, file = el("file").files[0];
@@ -307,6 +322,7 @@ el("inspect").onclick = () => run(async (user,current) => {
   say("件数と列を確認してください。まだ保存していません。");
 });
 el("save").onclick = () => run(async (user,current) => {
+  if (catalogRefreshNeeded) return;
   if (!plan || reauthNeeded) return;
   const request = plan;
   clearPlan();
@@ -317,10 +333,24 @@ el("save").onclick = () => run(async (user,current) => {
   el("file").value = "";
   el("clear-file").hidden = true;
   el("csv-paste").value = "";
-  const data = await call(user);
-  if (!current()) return;
-  renderCatalog(data.tables);
-  say(`${result.name} v${result.version} を ${result.rowCount} 行保存しました。`);
+  try {
+    const data = await call(user);
+    if (!current()) return;
+    renderCatalog(data.tables);
+    say(`${result.name} v${result.version} を ${result.rowCount} 行保存しました。`);
+  } catch (error) {
+    if (!current()) return;
+    if (rejectedSession(error)) {
+      await leave("CSVは保存済みです。本人確認が切れました。ログイン後に一覧を読み直してください。");
+      return;
+    }
+    catalogRefreshNeeded = true;
+    if (error.message === "recent_auth_required") reauthNeeded = true;
+    clearTablePreview();
+    tables = [];
+    el("catalog").replaceChildren();
+    say("CSVは保存済みです。一覧を読み直せませんでした。再送せず、一覧を読み直してください。");
+  }
 }, true);
 el("read").onclick = () => run(async (user,current) => {
   el("quote").value = "";
