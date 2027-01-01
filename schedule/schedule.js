@@ -33,7 +33,7 @@ async function newApi(p){
   const {token}=await newer();
   return req(endpoint,token,{method:"POST",body:JSON.stringify(p)});
 }
-let busy=false, challenge=null, signed=false, refreshNeeded=false, generation=0, dataset=null, picked=null, resumeChoice=null;
+let busy=false, challenge=null, signed=false, refreshNeeded=false, generation=0, dataset=null, picked=null, resumeChoice=null, reconcileNeeded=false;
 const names={koma:"こま",suma:"すま",either:"どちらでも"};
 const time=new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
 function part(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
@@ -49,10 +49,11 @@ function restoreChoice(choice,user,data){
 function controls(){
  E("login").hidden=signed&&!refreshNeeded;E("login").disabled=busy||!!challenge;
  E("logout").hidden=!signed;E("logout").disabled=busy;E("mfa").hidden=!challenge;
+ E("reload-list").hidden=!signed||!reconcileNeeded;E("reload-list").disabled=busy||!!challenge;
  E("relogin").hidden=!signed||!refreshNeeded;E("relogin").disabled=busy||!!challenge;
  E("input-status").textContent=E("status").textContent;
- for(const radio of E("candidates").querySelectorAll('input[name="schedule-day"]'))radio.disabled=busy||!dataset||dataset.requests.some(r=>r.date===radio.value);
- for(const id of Object.keys(names))E(id).disabled=!dataset||!picked||busy;
+ for(const radio of E("candidates").querySelectorAll('input[name="schedule-day"]'))radio.disabled=busy||!dataset||dataset.requests.some(r=>r.date===radio.value)||reconcileNeeded;
+ for(const id of Object.keys(names))E(id).disabled=!dataset||!picked||busy||reconcileNeeded;
 }
 function display(){
  const cand=E("candidates"),queue=E("queue");cand.replaceChildren();queue.replaceChildren();
@@ -115,8 +116,18 @@ E("mfa").onsubmit=async e=>{
 };
 E("code").addEventListener("input",()=>{if(/^\d{6}$/.test(E("code").value)) E("mfa").requestSubmit()});
 E("logout").onclick=async()=>{
- busy=true;generation++;challenge=null;dataset=null;picked=null;resumeChoice=null;signed=false;refreshNeeded=false;E("code").value="";E("status").textContent="";display();
+ busy=true;generation++;challenge=null;dataset=null;picked=null;resumeChoice=null;signed=false;refreshNeeded=false;reconcileNeeded=false;E("code").value="";E("status").textContent="";display();
  try{await signOut(fresh)}finally{busy=false;controls()}
+};
+E("reload-list").onclick=async()=>{
+ if(!signed||!fresh.currentUser||!reconcileNeeded||busy||challenge)return;
+ const epoch=generation;busy=true;controls();
+ try{
+  await loadList(epoch);
+  if(epoch===generation){reconcileNeeded=false;refreshNeeded=false;E("status").textContent="最新の一覧を確認しました。必要なら日付を選び直してください。";display();}
+ }catch(e){
+  if(epoch===generation){if(e.status===401||e.status===403||["recent_auth_required","auth/user-token-expired","auth/user-disabled","auth/invalid-user-token"].includes(e.code))refreshNeeded=true;E("status").textContent="一覧を確認できませんでした。依頼は再送していません。";}
+ }finally{busy=false;controls()}
 };
 async function finishSave(epoch){
  try{
@@ -137,7 +148,7 @@ async function finishSave(epoch){
  }finally{busy=false;controls()}
 }
 for(const assignee of Object.keys(names))E(assignee).onclick=async()=>{
- if(!picked||busy||!dataset)return;
+ if(!picked||busy||!dataset||reconcileNeeded)return;
  const date=picked, epoch=generation;let saved=false;
  busy=true;E("status").textContent="依頼を記録中…";controls();
  try{
@@ -149,8 +160,14 @@ for(const assignee of Object.keys(names))E(assignee).onclick=async()=>{
  }catch(e){
   if(epoch!==generation)return;
   if(e.code==="recent_auth_required")refreshNeeded=true;
-  E("status").textContent=saved?"保存済みですが、一覧を読み直せませんでした。":message(e);
-  if(e.status===409)try{await loadList(epoch)}catch{}
+  if(!saved&&e.code==="recent_auth_required"){
+   E("status").textContent=message(e);
+  }else{
+   picked=null;reconcileNeeded=true;
+   E("status").textContent=saved?"保存済みですが一覧を読み直せませんでした。":e.status===409?"同じ日付の依頼があります。":"依頼の保存結果が確認できません。";
+   E("status").textContent+="「一覧を読み直す」で確認してください。再送していません。";
+   if(!saved&&e.status===409)try{await loadList(epoch);if(epoch===generation){reconcileNeeded=false;E("status").textContent="同じ日付の依頼がすでにあります。最新の一覧を確認しました。";display();}}catch{}
+  }
  }finally{await finishSave(epoch)}
 };
 onAuthStateChanged(fresh,async user=>{
@@ -158,7 +175,7 @@ onAuthStateChanged(fresh,async user=>{
  if(!user)return;
  if(resumeChoice&&resumeChoice.uid!==user.uid)resumeChoice=null;
  try{await loadList(epoch);if(epoch===generation){
-  const restored=restoreChoice(resumeChoice,user,dataset);resumeChoice=null;refreshNeeded=false;
+  const restored=restoreChoice(resumeChoice,user,dataset);resumeChoice=null;refreshNeeded=false;reconcileNeeded=false;
   if(restored){picked=restored;E("status").textContent="選んだ日付を復元しました。担当を選んで依頼してください。";display();}
   else{E("status").textContent="";controls();}
  }}

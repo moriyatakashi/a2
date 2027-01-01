@@ -15,7 +15,7 @@ function fixture({fail=false}={}){
  const vals={status:{textContent:""}},events=[],fresh={};
  const E=id=>vals[id]??={};
  const make=new Function("E","fresh","events","initial","data","fail",fn+"\n"+callback+`
- let generation=0,dataset=null,picked=null,signed=true,refreshNeeded=true,resumeChoice=initial;
+ let generation=0,dataset=null,picked=null,signed=true,refreshNeeded=true,resumeChoice=initial,reconcileNeeded=false;
  let authCallback;
  function onAuthStateChanged(a,cb){authCallback=cb}
  function display(){events.push("display")}
